@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstring>
+
 #ifdef _WIN32
     #include <Geode/cocos/platform/win32/CCGL.h>
 #elif defined(__ANDROID__)
@@ -35,6 +37,19 @@
     #ifndef GL_TIME_ELAPSED
         #define GL_TIME_ELAPSED 0x88BF
     #endif
+
+    // Thay thế glGetBufferSubData của Desktop GL bằng glMapBufferRange trên OpenGL ES 3.1
+    inline void glGetBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, void* data) {
+        if (!data || size <= 0) return;
+        void* ptr = glMapBufferRange(target, offset, size, GL_MAP_READ_BIT);
+        if (ptr) {
+            std::memcpy(data, ptr, static_cast<size_t>(size));
+            glUnmapBuffer(target);
+        }
+    }
+
+    // CCEGLView trên Android chỉ có getFrameSize(), không có getWindowedSize()
+    #define getWindowedSize getFrameSize
 #else
     #include <Geode/cocos/platform/CCGL.h>
 #endif

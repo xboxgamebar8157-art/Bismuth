@@ -30,19 +30,21 @@ set(SKIP_GLSLANG_INSTALL ON CACHE BOOL "" FORCE)
 
 include(FetchContent)
 
+set(GH_HOST "https://github.com")
+
 FetchContent_Declare(
 	glm
-	GIT_REPOSITORY	https://github.com
+	GIT_REPOSITORY	"${GH_HOST}/g-truc/glm.git"
 	GIT_TAG 	0af55ccecd98d4e5a8d1fad7de25ba429d60e863
 )
 FetchContent_Declare(
 	glslang
-	GIT_REPOSITORY https://github.com
+	GIT_REPOSITORY "${GH_HOST}/KhronosGroup/glslang.git"
 	GIT_TAG vulkan-sdk-1.4.335
 )
 FetchContent_Declare(
 	OpenCL-Headers
-	GIT_REPOSITORY	https://github.com
+	GIT_REPOSITORY	"${GH_HOST}/KhronosGroup/OpenCL-Headers.git"
 	GIT_TAG 	    v2026.05.29
 )
 

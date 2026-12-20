@@ -1,91 +1,88 @@
-#pragma once
+#define GLAD_API_CALL
+#include "gl.hpp"
+#include <cstdint>
 
+struct CastableFuncPtr {
+    void* ptr;
+
+    template <typename T>
+    operator T() {
+        return (T)ptr;
+    }
+};
+
+static bool loaded = false;
+
+inline void* glGetProcAddressRaw(const char* name) {
 #ifdef _WIN32
-    #include <Geode/cocos/platform/win32/CCGL.h>
+    return (void*)wglGetProcAddress(name);
 #elif defined(__ANDROID__)
-    #ifndef GL_GLEXT_PROTOTYPES
-        #define GL_GLEXT_PROTOTYPES 1
-    #endif
-    #include <GLES3/gl31.h>
-    #include <GLES2/gl2ext.h>
-    #include <EGL/egl.h>
-
-    #ifndef GL_READ_WRITE
-        #define GL_READ_WRITE GL_READ_WRITE_OES
-    #endif
-    #ifndef GL_READ_ONLY
-        #define GL_READ_ONLY GL_READ_ONLY_OES
-    #endif
-    #ifndef GL_WRITE_ONLY
-        #define GL_WRITE_ONLY GL_WRITE_ONLY_OES
-    #endif
+    return (void*)eglGetProcAddress(name);
 #else
-    #include <Geode/cocos/platform/CCGL.h>
+    return nullptr;
+#endif
+}
+
+inline CastableFuncPtr glGetProcAddress(const char* name) {
+    return (CastableFuncPtr)glGetProcAddressRaw(name);
+}
+
+#ifdef __ANDROID__
+static void fallbackMultiDrawElementsIndirect(GLenum mode, GLenum type, const void* indirect, GLsizei drawcount, GLsizei stride) {
+    if (stride == 0) stride = 5 * sizeof(GLuint); // sizeof(DrawElementsIndirectCommand)
+    auto base = reinterpret_cast<uintptr_t>(indirect);
+    for (GLsizei i = 0; i < drawcount; ++i) {
+        glDrawElementsIndirect(mode, type, reinterpret_cast<const void*>(base + i * stride));
+    }
+}
+
+static void fallbackMultiDrawArraysIndirect(GLenum mode, const void* indirect, GLsizei drawcount, GLsizei stride) {
+    if (stride == 0) stride = 4 * sizeof(GLuint); // sizeof(DrawArraysIndirectCommand)
+    auto base = reinterpret_cast<uintptr_t>(indirect);
+    for (GLsizei i = 0; i < drawcount; ++i) {
+        glDrawArraysIndirect(mode, reinterpret_cast<const void*>(base + i * stride));
+    }
+}
 #endif
 
-#ifndef GL_BUFFER
-#define GL_BUFFER 0x82E0
-#endif
-#ifndef GL_SHADER
-#define GL_SHADER 0x82E1
-#endif
-#ifndef GL_PROGRAM
-#define GL_PROGRAM 0x82E2
-#endif
-#ifndef GL_SHADER_BINARY_FORMAT_SPIR_V
-#define GL_SHADER_BINARY_FORMAT_SPIR_V 0x9551
-#endif
-#ifndef GL_COMPUTE_SHADER
-#define GL_COMPUTE_SHADER 0x91B9
-#endif
-#ifndef GL_SHADER_STORAGE_BLOCK
-#define GL_SHADER_STORAGE_BLOCK 0x92E6
-#endif
-#ifndef GL_SHADER_STORAGE_BUFFER
-#define GL_SHADER_STORAGE_BUFFER 0x90D2
-#endif
-#ifndef GL_MAX_SHADER_STORAGE_BLOCK_SIZE
-#define GL_MAX_SHADER_STORAGE_BLOCK_SIZE 0x90DE
-#endif
-#ifndef GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS
-#define GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS 0x90DD
-#endif
-#ifndef GL_SHADER_STORAGE_BARRIER_BIT
-#define GL_SHADER_STORAGE_BARRIER_BIT 0x00002000
-#endif
-#ifndef GL_COMMAND_BARRIER_BIT
-#define GL_COMMAND_BARRIER_BIT 0x00000040
-#endif
-#ifndef GL_ALL_BARRIER_BITS
-#define GL_ALL_BARRIER_BITS 0xFFFFFFFF
+bool hasLoadedNewerOpenGLFunctions() {
+    return loaded;
+}
+
+void loadNewerOpenGLFunctions() {
+#ifdef __ANDROID__
+    glMultiDrawElementsIndirect = glGetProcAddress("glMultiDrawElementsIndirectEXT");
+    if (!glMultiDrawElementsIndirect) {
+        glMultiDrawElementsIndirect = fallbackMultiDrawElementsIndirect;
+    }
+
+    glMultiDrawArraysIndirect = glGetProcAddress("glMultiDrawArraysIndirectEXT");
+    if (!glMultiDrawArraysIndirect) {
+        glMultiDrawArraysIndirect = fallbackMultiDrawArraysIndirect;
+    }
+
+    glDispatchCompute = glGetProcAddress("glDispatchCompute");
+    glSpecializeShader = glGetProcAddress("glSpecializeShader");
+    glGetProgramResourceIndex = glGetProcAddress("glGetProgramResourceIndex");
+    glShaderStorageBlockBinding = glGetProcAddress("glShaderStorageBlockBinding");
+#else
+    glMultiDrawElementsIndirect = glGetProcAddress("glMultiDrawElementsIndirect");
+    glMultiDrawArraysIndirect = glGetProcAddress("glMultiDrawArraysIndirect");
+    glDispatchCompute = glGetProcAddress("glDispatchCompute");
+    glSpecializeShader = glGetProcAddress("glSpecializeShader");
+    glGetProgramResourceIndex = glGetProcAddress("glGetProgramResourceIndex");
+    glShaderStorageBlockBinding = glGetProcAddress("glShaderStorageBlockBinding");
 #endif
 
-#ifndef GLAD_API_CALL
-#define GLAD_API_CALL extern
-#endif
+    loaded = true;
+}
 
-typedef void (*PFNGLMULTIDRAWELEMENTSINDIRECTPROC)(GLenum mode, GLenum type, const void * indirect, GLsizei drawcount, GLsizei stride);
-typedef void (*PFNGLMULTIDRAWARRAYSINDIRECTPROC)(GLenum mode, const void * indirect, GLsizei drawcount, GLsizei stride);
-typedef void (*PFNGLDISPATCHCOMPUTEPROC)(GLuint num_groups_x, GLuint num_groups_y, GLuint num_groups_z);
-typedef void (*PFNGLSPECIALIZESHADERPROC)(GLuint shader, const GLchar *pEntryPoint, GLuint numSpecializationConstants, const GLuint *pConstantIndex, const GLuint *pConstantValue);
-typedef GLuint (*PFNGLGETPROGRAMRESOURCEINDEXPROC)(GLuint program, GLenum programInterface, const GLchar * name);
-typedef void (*PFNGLSHADERSTORAGEBLOCKBINDINGPROC)(GLuint program, GLuint storageBlockIndex, GLuint storageBlockBinding);
+static int storedVAO;
 
-GLAD_API_CALL PFNGLMULTIDRAWELEMENTSINDIRECTPROC glad_glMultiDrawElementsIndirect;
-#define glMultiDrawElementsIndirect glad_glMultiDrawElementsIndirect
-GLAD_API_CALL PFNGLMULTIDRAWARRAYSINDIRECTPROC glad_glMultiDrawArraysIndirect;
-#define glMultiDrawArraysIndirect glad_glMultiDrawArraysIndirect
-GLAD_API_CALL PFNGLDISPATCHCOMPUTEPROC glad_glDispatchCompute;
-#define glDispatchCompute glad_glDispatchCompute
-GLAD_API_CALL PFNGLSPECIALIZESHADERPROC glad_glSpecializeShader;
-#define glSpecializeShader glad_glSpecializeShader
-GLAD_API_CALL PFNGLGETPROGRAMRESOURCEINDEXPROC glad_glGetProgramResourceIndex;
-#define glGetProgramResourceIndex glad_glGetProgramResourceIndex
-GLAD_API_CALL PFNGLSHADERSTORAGEBLOCKBINDINGPROC glad_glShaderStorageBlockBinding;
-#define glShaderStorageBlockBinding glad_glShaderStorageBlockBinding
+void storeVAO() {
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &storedVAO);
+}
 
-bool hasLoadedNewerOpenGLFunctions();
-void loadNewerOpenGLFunctions();
-
-void storeVAO();
-void restoreVAO();
+void restoreVAO() {
+    glBindVertexArray(storedVAO);
+}

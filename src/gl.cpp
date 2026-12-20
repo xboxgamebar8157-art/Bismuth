@@ -43,6 +43,10 @@ static void fallbackMultiDrawArraysIndirect(GLenum mode, const void* indirect, G
         glDrawArraysIndirect(mode, reinterpret_cast<const void*>(base + i * stride));
     }
 }
+
+static void fallbackGetQueryObjecti64v(GLuint id, GLenum pname, GLint64* params) {
+    if (params) *params = 0;
+}
 #endif
 
 bool hasLoadedNewerOpenGLFunctions() {
@@ -59,6 +63,11 @@ void loadNewerOpenGLFunctions() {
     glMultiDrawArraysIndirect = glGetProcAddress("glMultiDrawArraysIndirectEXT");
     if (!glMultiDrawArraysIndirect) {
         glMultiDrawArraysIndirect = fallbackMultiDrawArraysIndirect;
+    }
+
+    glGetQueryObjecti64v = glGetProcAddress("glGetQueryObjecti64vEXT");
+    if (!glGetQueryObjecti64v) {
+        glGetQueryObjecti64v = fallbackGetQueryObjecti64v;
     }
 
     glDispatchCompute = glGetProcAddress("glDispatchCompute");

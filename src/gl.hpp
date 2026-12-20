@@ -3,21 +3,18 @@
 #ifdef _WIN32
     #include <Geode/cocos/platform/win32/CCGL.h>
 #elif defined(__ANDROID__)
-    #ifndef GL_GLEXT_PROTOTYPES
-        #define GL_GLEXT_PROTOTYPES 1
-    #endif
+    #include <Geode/cocos/platform/android/CCGL.h>
     #include <GLES3/gl31.h>
-    #include <GLES2/gl2ext.h>
     #include <EGL/egl.h>
 
     #ifndef GL_READ_WRITE
-        #define GL_READ_WRITE GL_READ_WRITE_OES
+        #define GL_READ_WRITE 0x88BA
     #endif
     #ifndef GL_READ_ONLY
-        #define GL_READ_ONLY GL_READ_ONLY_OES
+        #define GL_READ_ONLY 0x88B8
     #endif
     #ifndef GL_WRITE_ONLY
-        #define GL_WRITE_ONLY GL_WRITE_ONLY_OES
+        #define GL_WRITE_ONLY 0x88B9
     #endif
 #else
     #include <Geode/cocos/platform/CCGL.h>

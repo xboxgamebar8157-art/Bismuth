@@ -21,8 +21,14 @@ class $modify(MyPlayLayer, PlayLayer) {
         newPlayLayer = false;
     }
 
+#ifdef GEODE_IS_WINDOWS
     bool init(GJGameLevel *level, bool dontCreateObjects) {
         bool ret = PlayLayer::init(level, dontCreateObjects);
+#else
+    bool init(GJGameLevel *level, bool useReplay, bool dontCreateObjects) {
+        bool ret = PlayLayer::init(level, useReplay, dontCreateObjects);
+#endif
+
         if (ret) {
             auto view = OverdrawView::create();
             if (view) {

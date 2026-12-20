@@ -32,6 +32,9 @@
     #ifndef GL_WRITE_ONLY
         #define GL_WRITE_ONLY 0x88B9
     #endif
+    #ifndef GL_TIME_ELAPSED
+        #define GL_TIME_ELAPSED 0x88BF
+    #endif
 #else
     #include <Geode/cocos/platform/CCGL.h>
 #endif
@@ -96,6 +99,12 @@ GLAD_API_CALL PFNGLGETPROGRAMRESOURCEINDEXPROC glad_glGetProgramResourceIndex;
 #define glGetProgramResourceIndex glad_glGetProgramResourceIndex
 GLAD_API_CALL PFNGLSHADERSTORAGEBLOCKBINDINGPROC glad_glShaderStorageBlockBinding;
 #define glShaderStorageBlockBinding glad_glShaderStorageBlockBinding
+
+#ifdef __ANDROID__
+typedef void (*PFNGLGETQUERYOBJECTI64VPROC)(GLuint id, GLenum pname, GLint64* params);
+GLAD_API_CALL PFNGLGETQUERYOBJECTI64VPROC glad_glGetQueryObjecti64v;
+#define glGetQueryObjecti64v glad_glGetQueryObjecti64v
+#endif
 
 bool hasLoadedNewerOpenGLFunctions();
 void loadNewerOpenGLFunctions();

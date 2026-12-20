@@ -20,9 +20,35 @@ std::string byteSizeToString(usize size) {
 }
 
 bool isOpenGLAtLeastVersion(u32 major, u32 minor) {
-    std::string version = (const char*)glGetString(GL_VERSION);
-    if (version.starts_with("OpenGL ES"))
+    const auto* raw = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    if (!raw)
         return false;
+
+    std::string version(raw);
+
+    // Trên Android, GL_VERSION có dạng: "OpenGL ES 3.1 V@..." hoặc "OpenGL ES 3.2 ..."
+    const std::string glesPrefix = "OpenGL ES ";
+    if (version.starts_with(glesPrefix)) {
+        auto rest = version.substr(glesPrefix.size());
+        auto rawVersion = rest.substr(0, rest.find_first_of(' '));
+
+        usize periodCount = 0;
+        for (auto ch : rawVersion)
+            if (ch == '.') periodCount++;
+
+        if (periodCount < 2)
+            rawVersion += ".0";
+
+        auto ver = VersionInfo::parse(rawVersion);
+        if (!ver)
+            return false;
+
+        // Mod trên PC yêu cầu OpenGL 4.3 (Compute Shader + SSBO) -> tương đương OpenGL ES 3.1+ trên Android
+        if (major == 4 && minor == 3) {
+            return VersionInfo(3, 1, 0) <= ver.unwrap();
+        }
+        return VersionInfo(major, minor, 0) <= ver.unwrap();
+    }
 
     auto rawVersion = version.substr(0, version.find_first_of(' '));
 
@@ -45,9 +71,14 @@ using ProcGlObjectLabel = void(*)(GLenum, GLuint, GLsizei, const char*);
 ProcGlObjectLabel glObjectLabelProc = nullptr;
 
 void glObjectLabel(GLenum id, GLuint name, GLsizei length, const char* label) {
-    #ifdef GEODE_WINDOWS
+    #ifdef GEODE_IS_WINDOWS
     if (!glObjectLabelProc)
         glObjectLabelProc = (ProcGlObjectLabel)wglGetProcAddress("glObjectLabel");
+    if (glObjectLabelProc)
+        glObjectLabelProc(id, name, length, label);
+    #elif defined(GEODE_IS_ANDROID)
+    if (!glObjectLabelProc)
+        glObjectLabelProc = (ProcGlObjectLabel)eglGetProcAddress("glObjectLabelKHR");
     if (glObjectLabelProc)
         glObjectLabelProc(id, name, length, label);
     #endif

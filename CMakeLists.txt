@@ -50,7 +50,7 @@ FetchContent_MakeAvailable(glm glslang OpenCL-Headers)
 
 target_link_libraries(${PROJECT_NAME} glm::glm glslang::glslang OpenCL::Headers)
 if (ANDROID)
-    target_link_libraries(${PROJECT_NAME} GLESv3)
+    target_link_libraries(${PROJECT_NAME} GLESv3 EGL)
 endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE src)

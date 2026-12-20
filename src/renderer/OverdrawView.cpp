@@ -1,8 +1,14 @@
 #include "OverdrawView.hpp"
 #include "Geode/cocos/CCDirector.h"
 #include "Geode/cocos/base_nodes/CCNode.h"
-#include "Geode/cocos/platform/win32/CCEGLView.h"
-#include "Geode/cocos/platform/win32/CCGL.h"
+#ifdef _WIN32
+    #include "Geode/cocos/platform/win32/CCEGLView.h"
+#elif defined(__ANDROID__)
+    #include "Geode/cocos/platform/android/CCEGLView.h"
+#else
+    #include "Geode/cocos/platform/CCEGLView.h"
+#endif
+#include "../gl.hpp"
 #include "Geode/modify/Modify.hpp"
 #include "HotKey.hpp"
 #include "Renderer.hpp"
@@ -43,9 +49,6 @@ bool OverdrawView::init() {
     label = CCLabelBMFont::create("", "chatFont.fnt");
     label->retain();
 
-    // label->setAnchorPoint({0, 1});
-    // label->setPosition({5.0f, CCDirector::get()->getWinSize().height - 5.0f});
-
     label->setAnchorPoint({0, 0});                                              
     label->setPosition({5.0f, 5.0f});
     label->setScale(0.7f);
@@ -63,7 +66,6 @@ void OverdrawView::predraw() {
     glEnable(GL_STENCIL_TEST);
     glStencilFunc(GL_ALWAYS, 0, 0);
     glStencilOp(GL_KEEP, GL_INCR, GL_INCR);
-    // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     stencilEnabled = true;
 }
 
@@ -71,8 +73,11 @@ void OverdrawView::draw() {
     label->setVisible(false);
     if (!enabled) return;
     glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-    // glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
+#ifdef GEODE_IS_ANDROID
+    glDisable(GL_STENCIL_TEST);
+    return;
+#else
     auto currentSize = CCDirector::get()->getOpenGLView()->getWindowedSize();
     stencilBuffer.resize((usize)currentSize.width * (usize)currentSize.height);
 
@@ -125,6 +130,7 @@ void OverdrawView::draw() {
     drawFullscreenQuad();
 
     restoreVAO();
+#endif
 }
 
 OverdrawView* OverdrawView::get() {

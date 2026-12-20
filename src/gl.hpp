@@ -4,7 +4,23 @@
     #include <Geode/cocos/platform/win32/CCGL.h>
 #elif defined(__ANDROID__)
     #include <Geode/cocos/platform/android/CCGL.h>
+
+    #pragma push_macro("glBindVertexArray")
+    #pragma push_macro("glDeleteVertexArrays")
+    #pragma push_macro("glGenVertexArrays")
+    #pragma push_macro("glIsVertexArray")
+    #undef glBindVertexArray
+    #undef glDeleteVertexArrays
+    #undef glGenVertexArrays
+    #undef glIsVertexArray
+
     #include <GLES3/gl31.h>
+
+    #pragma pop_macro("glIsVertexArray")
+    #pragma pop_macro("glGenVertexArrays")
+    #pragma pop_macro("glDeleteVertexArrays")
+    #pragma pop_macro("glBindVertexArray")
+
     #include <EGL/egl.h>
 
     #ifndef GL_READ_WRITE

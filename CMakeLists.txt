@@ -10,28 +10,23 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(Bismuth VERSION 1.0.0)
 
-# I want to use `geode build` with clang but this is the only way to do it :(
-message(STATUS "Found Geode: $ENV{CMAKE_C_COMPILER}")
-if (DEFINED ENV{CMAKE_C_COMPILER})
-    set(CMAKE_C_COMPILER $ENV{CMAKE_C_COMPILER})
-endif()
-if (DEFINED ENV{CMAKE_CXX_COMPILER})
-    set(CMAKE_CXX_COMPILER $ENV{CMAKE_CXX_COMPILER})
+if (NOT ANDROID)
+    if (DEFINED ENV{CMAKE_C_COMPILER})
+        set(CMAKE_C_COMPILER $ENV{CMAKE_C_COMPILER})
+    endif()
+    if (DEFINED ENV{CMAKE_CXX_COMPILER})
+        set(CMAKE_CXX_COMPILER $ENV{CMAKE_CXX_COMPILER})
+    endif()
 endif()
 
-# Add all source files inside src (recursively)
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
-
-# Set up the mod binary
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
-# Not sure about this...............
-set(CMAKE_BUILD_TYPE RelWithDebInfo)
-# set(CMAKE_CXX_FLAGS_RELEASE "-O3")
-
-# Libraries
-set(ENABLE_OPT 0)
-set(ENABLE_GLSLANG_BINARIES OFF)
+set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(SKIP_GLSLANG_INSTALL ON CACHE BOOL "" FORCE)
 
 include(FetchContent)
 
@@ -40,7 +35,11 @@ FetchContent_Declare(
 	GIT_REPOSITORY	https://github.com/g-truc/glm.git
 	GIT_TAG 	0af55ccecd98d4e5a8d1fad7de25ba429d60e863
 )
-FetchContent_Declare(glslang GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git GIT_TAG vulkan-sdk-1.4.335)
+FetchContent_Declare(
+	glslang
+	GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+	GIT_TAG vulkan-sdk-1.4.335
+)
 FetchContent_Declare(
 	OpenCL-Headers
 	GIT_REPOSITORY	https://github.com/KhronosGroup/OpenCL-Headers.git
@@ -52,8 +51,6 @@ FetchContent_MakeAvailable(glm glslang OpenCL-Headers)
 target_link_libraries(${PROJECT_NAME} glm::glm glslang::glslang OpenCL::Headers)
 target_include_directories(${PROJECT_NAME} PRIVATE src)
 
-# Other Geode stuff
-
 if (NOT DEFINED ENV{GEODE_SDK})
     message(FATAL_ERROR "Unable to find Geode SDK! Please define GEODE_SDK environment variable to point to Geode")
 else()
@@ -61,6 +58,4 @@ else()
 endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
-
-# Set up dependencies, resources, and link Geode.
 setup_geode_mod(${PROJECT_NAME})

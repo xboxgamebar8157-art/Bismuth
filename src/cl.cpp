@@ -2,6 +2,8 @@
 
 using namespace geode::prelude;
 
+#ifdef _WIN32
+
 #define CL_NO_CORE_PROTOTYPES
 #define CL_TARGET_OPENCL_VERSION 310
 #include <CL/cl_icd.h>
@@ -105,7 +107,7 @@ bool fetchGPUCoreCountRaw(cl_device_id deviceID) {
     }
 
     if (isIntelGPU())
-        coreCount *= 2; // TODO: Check if this is a stupid thing to do
+        coreCount *= 2;
 
     log::info("Detected core count: {}", coreCount);
 
@@ -170,7 +172,7 @@ isize getGPUCoreCount() {
     if (isAMDGPU() || isQualcommGPU())
         return -1;
 
-    if (strcmp((const char*)glGetString(GL_VENDOR), "Microsoft Corporation") == 0)
+    if (strcmp(safeGLString(GL_VENDOR), "Microsoft Corporation") == 0)
         return -1;
 
     if (fetchFailed)
@@ -185,3 +187,15 @@ isize getGPUCoreCount() {
 $on_mod(Loaded) {
     getGPUCoreCount();
 }
+
+#else
+
+isize getGPUCoreCount() {
+    int setting = Mod::get()->getSettingValue<int>("gpu_core_count");
+    if (setting != 0)
+        return setting;
+
+    return -1;
+}
+
+#endif

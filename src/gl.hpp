@@ -1,24 +1,64 @@
 #pragma once
 
-#include <Geode/cocos/platform/win32/CCGL.h>
+#ifdef _WIN32
+    #include <Geode/cocos/platform/win32/CCGL.h>
+#elif defined(__ANDROID__)
+    #ifndef GL_GLEXT_PROTOTYPES
+        #define GL_GLEXT_PROTOTYPES 1
+    #endif
+    #include <GLES3/gl31.h>
+    #include <GLES2/gl2ext.h>
+    #include <EGL/egl.h>
 
-/*
-    This file adds the required OpenGL 4.3 functions as
-    the GLEW in Cocos2d only supports up to OpenGL 4.2
-*/
+    #ifndef GL_READ_WRITE
+        #define GL_READ_WRITE GL_READ_WRITE_OES
+    #endif
+    #ifndef GL_READ_ONLY
+        #define GL_READ_ONLY GL_READ_ONLY_OES
+    #endif
+    #ifndef GL_WRITE_ONLY
+        #define GL_WRITE_ONLY GL_WRITE_ONLY_OES
+    #endif
+#else
+    #include <Geode/cocos/platform/CCGL.h>
+#endif
 
+#ifndef GL_BUFFER
 #define GL_BUFFER 0x82E0
+#endif
+#ifndef GL_SHADER
 #define GL_SHADER 0x82E1
+#endif
+#ifndef GL_PROGRAM
 #define GL_PROGRAM 0x82E2
+#endif
+#ifndef GL_SHADER_BINARY_FORMAT_SPIR_V
 #define GL_SHADER_BINARY_FORMAT_SPIR_V 0x9551
+#endif
+#ifndef GL_COMPUTE_SHADER
 #define GL_COMPUTE_SHADER 0x91B9
+#endif
+#ifndef GL_SHADER_STORAGE_BLOCK
 #define GL_SHADER_STORAGE_BLOCK 0x92E6
+#endif
+#ifndef GL_SHADER_STORAGE_BUFFER
 #define GL_SHADER_STORAGE_BUFFER 0x90D2
+#endif
+#ifndef GL_MAX_SHADER_STORAGE_BLOCK_SIZE
 #define GL_MAX_SHADER_STORAGE_BLOCK_SIZE 0x90DE
+#endif
+#ifndef GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS
 #define GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS 0x90DD
+#endif
+#ifndef GL_SHADER_STORAGE_BARRIER_BIT
 #define GL_SHADER_STORAGE_BARRIER_BIT 0x00002000
+#endif
+#ifndef GL_COMMAND_BARRIER_BIT
 #define GL_COMMAND_BARRIER_BIT 0x00000040
+#endif
+#ifndef GL_ALL_BARRIER_BITS
 #define GL_ALL_BARRIER_BITS 0xFFFFFFFF
+#endif
 
 #ifndef GLAD_API_CALL
 #define GLAD_API_CALL extern

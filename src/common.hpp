@@ -1,15 +1,38 @@
 #pragma once
 
+#ifdef GEODE_IS_ANDROID
+    #ifndef GL_GLEXT_PROTOTYPES
+        #define GL_GLEXT_PROTOTYPES 1
+    #endif
+    #include <GLES3/gl31.h>
+    #include <GLES2/gl2ext.h>
+
+    #ifndef GL_READ_WRITE
+        #define GL_READ_WRITE GL_READ_WRITE_OES
+    #endif
+    #ifndef GL_READ_ONLY
+        #define GL_READ_ONLY GL_READ_ONLY_OES
+    #endif
+    #ifndef GL_WRITE_ONLY
+        #define GL_WRITE_ONLY GL_WRITE_ONLY_OES
+    #endif
+#endif
+
 #include "Geode/cocos/cocoa/CCGeometry.h"
 #include "gl.hpp"
 #include "ccTypes.h"
 #include "glm/fwd.hpp"
 #include <cstring>
+#include <filesystem>
 #include <glm/glm.hpp>
 #include <Geode/Geode.hpp>
 #include <chrono>
 #include <memory>
 #include <stdint.h>
+
+namespace asp::fs {
+    using Path = std::filesystem::path;
+}
 
 #define MOVE_TRIGGER_ID   901
 #define ALPHA_TRIGGER_ID  1007
@@ -32,7 +55,6 @@
 #define PACKED( __Declaration__ ) __pragma( pack(push, 1) ) __Declaration__ __pragma( pack(pop))
 #endif
 
-// #define DEBUG_LOG(...) log::info(__VA_ARGS__)
 #define DEBUG_LOG(...)
 
 using u8  = uint8_t;
@@ -51,7 +73,6 @@ using vec4 = glm::vec4;
 
 namespace fs = std::filesystem;
 
-// #define BISMUTH_ASSERT(COND) { if (!(COND)) geode::log::error("{}:{}: Assertion failed: {}", fs::path(__FILE__).filename(), __LINE__, #COND); }
 #define BISMUTH_ASSERT(COND)
 
 using usize = uintptr_t;
@@ -86,22 +107,27 @@ inline usize alignUp(usize value, usize align) {
 
 std::string byteSizeToString(usize size);
 
+inline const char* safeGLString(GLenum name) {
+    const auto* str = reinterpret_cast<const char*>(glGetString(name));
+    return str ? str : "";
+}
+
 inline bool isNVidiaGPU() {
-    return strcmp((const char*)glGetString(GL_VENDOR), "NVIDIA Corporation") == 0;
+    return strcmp(safeGLString(GL_VENDOR), "NVIDIA Corporation") == 0;
 }
 
 inline bool isAMDGPU() {
-    return strcmp((const char*)glGetString(GL_VENDOR), "AMD") == 0;
+    return strcmp(safeGLString(GL_VENDOR), "AMD") == 0;
 }
 
 inline bool isIntelGPU() {
-    auto vendor = std::string((const char*)glGetString(GL_VENDOR));
-    auto renderer = std::string((const char*)glGetString(GL_RENDERER));
+    std::string vendor = safeGLString(GL_VENDOR);
+    std::string renderer = safeGLString(GL_RENDERER);
     return vendor == "Intel" && !renderer.starts_with("Mesa");
 }
 
 inline bool isQualcommGPU() {
-    return strcmp((const char*)glGetString(GL_VENDOR), "Qualcomm") == 0;
+    return strcmp(safeGLString(GL_VENDOR), "Qualcomm") == 0;
 }
 
 bool isOpenGLAtLeastVersion(u32 major, u32 minor);

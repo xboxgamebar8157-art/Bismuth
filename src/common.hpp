@@ -1,23 +1,5 @@
 #pragma once
 
-#ifdef GEODE_IS_ANDROID
-    #ifndef GL_GLEXT_PROTOTYPES
-        #define GL_GLEXT_PROTOTYPES 1
-    #endif
-    #include <GLES3/gl31.h>
-    #include <GLES2/gl2ext.h>
-
-    #ifndef GL_READ_WRITE
-        #define GL_READ_WRITE GL_READ_WRITE_OES
-    #endif
-    #ifndef GL_READ_ONLY
-        #define GL_READ_ONLY GL_READ_ONLY_OES
-    #endif
-    #ifndef GL_WRITE_ONLY
-        #define GL_WRITE_ONLY GL_WRITE_ONLY_OES
-    #endif
-#endif
-
 #include "Geode/cocos/cocoa/CCGeometry.h"
 #include "gl.hpp"
 #include "ccTypes.h"
@@ -134,10 +116,6 @@ bool isOpenGLAtLeastVersion(u32 major, u32 minor);
 
 void glObjectLabel(GLenum id, GLuint name, GLsizei length, const char* label);
 
-/*
-    Draws a fullscreen quad.
-    VAO is handled automatically.
-*/
 void drawFullscreenQuad();
 
 std::optional<std::string> readResourceFile(const asp::fs::Path& path);

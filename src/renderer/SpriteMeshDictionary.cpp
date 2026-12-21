@@ -11,6 +11,7 @@ using namespace geode::prelude;
 
 static std::unordered_map<CCSprite*, CCSpriteFrame*> spriteFramesOfSprites;
 
+#ifndef BISMUTH_ANDROID
 #include <Geode/modify/CCSprite.hpp>
 class $modify(SpriteMeshDictionaryCCSprite, CCSprite) {
     bool initWithSpriteFrame(CCSpriteFrame* frame) {
@@ -25,10 +26,14 @@ class $modify(SpriteMeshDictionaryCCSprite, CCSprite) {
         spriteFramesOfSprites.erase(this);
     }
 };
+#endif
 
 static std::unordered_map<CCSpriteFrame*, ConvexList> spriteMeshesPerFrame;
 
 ConvexList* SpriteMeshDictionary::getSpriteMeshForSprite(cocos2d::CCSprite* sprite) {
+#ifdef BISMUTH_ANDROID
+    return nullptr;
+#else
     auto frameIt = spriteFramesOfSprites.find(sprite);
     if (frameIt == spriteFramesOfSprites.end())
         return nullptr;
@@ -38,6 +43,7 @@ ConvexList* SpriteMeshDictionary::getSpriteMeshForSprite(cocos2d::CCSprite* spri
         return nullptr;
 
     return &meshIt->second;
+#endif
 }
 
 static std::optional<ConvexList> parseConvexList(const matjson::Value& array);
@@ -45,6 +51,9 @@ static std::optional<ConvexList> parseConvexList(const matjson::Value& array);
 static asp::fs::Path lastLoadedFilePath = "";
 
 void SpriteMeshDictionary::loadFromFile(const asp::fs::Path& path) {
+#ifdef BISMUTH_ANDROID
+    return;
+#else
     if (lastLoadedFilePath == path)
         return;
     lastLoadedFilePath = path;
@@ -79,6 +88,7 @@ void SpriteMeshDictionary::loadFromFile(const asp::fs::Path& path) {
 
         spriteMeshesPerFrame[frame] = convexList.value();
     }
+#endif
 }
 
 static std::optional<ConvexPolygon> parseConvexPolygon(const matjson::Value& array);
@@ -99,7 +109,6 @@ static std::optional<ConvexList> parseConvexList(const matjson::Value& array) {
     return list;
 }
 
-// It is assumed that the convex polygons are counter clockwise
 static std::optional<ConvexPolygon> parseConvexPolygon(const matjson::Value& array) {
     if (!array.isArray())
         return std::nullopt;

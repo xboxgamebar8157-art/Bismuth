@@ -11,6 +11,7 @@ jobs:
         config:
           - name: Windows
             os: windows-latest
+            target: Windows
         
           - name: Android32
             os: ubuntu-latest
@@ -32,6 +33,16 @@ jobs:
           combine: true
           target: ${{ matrix.config.target }}
 
+      - name: Upload Build Rieng (${{ matrix.config.name }})
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Mod-${{ matrix.config.name }}
+          path: |
+            build/*.geode
+            **/*.geode
+          if-no-files-found: ignore
+
       - name: Giai ma dia chi Crash (Android64)
         if: matrix.config.name == 'Android64'
         run: |
@@ -49,16 +60,30 @@ jobs:
             echo "Khong tim thay file .so hoac llvm-addr2line!"
           fi
 
+      - name: Giai ma dia chi Crash (Android32)
+        if: matrix.config.name == 'Android32'
+        run: |
+          SO_FILE=$(find . -name "iliashdz.bismuth.android32.so" | head -n 1)
+          ADDR2LINE=$(find "$ANDROID_NDK_HOME" "$ANDROID_HOME" /usr/local/lib/android/sdk -name "llvm-addr2line" 2>/dev/null | head -n 1)
+
+          if [ -n "$SO_FILE" ] && [ -n "$ADDR2LINE" ]; then
+            echo "Da tim thay $SO_FILE - San sang giai ma khi co dia chi Android32"
+            # "$ADDR2LINE" -f -C -p -e "$SO_FILE" 0xDIA_CHI_1 0xDIA_CHI_2
+          fi
+
   package:
     name: Package builds
     runs-on: ubuntu-latest
     needs: ['build']
+    if: always()
 
     steps:
       - uses: geode-sdk/build-geode-mod/combine@main
         id: build
+        continue-on-error: true
 
       - uses: actions/upload-artifact@v7
+        if: steps.build.outcome == 'success'
         with:
-          name: Build Output
+          name: Build Output (Combined)
           path: ${{ steps.build.outputs.build-output }}

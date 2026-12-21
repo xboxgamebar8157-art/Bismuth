@@ -1,9 +1,22 @@
+#include "profiler.hpp"
+
+#ifdef BISMUTH_ANDROID
+
+bool profiler::isTakingGPUTime = false;
+namespace profiler {
+    void functionPush(const char* name) {}
+    void functionPop() {}
+    void addTimer(GPUTimer* timer) {}
+    void removeTimer(GPUTimer* timer) {}
+}
+
+#else
+
 #include <Geode/Geode.hpp>
 #include <unordered_map>
 #include <vector>
 #include "Geode/cocos/CCDirector.h"
 #include "common.hpp"
-#include "profiler.hpp"
 #include "HotKey.hpp"
 #include "utils/GPUTimer.hpp"
 #include "renderer/Renderer.hpp"
@@ -22,13 +35,9 @@ bool isTakingSnapshot = false;
 bool profiler::isTakingGPUTime = false;
 
 static std::unordered_map<void*, i64> timeSpentInFunction;
-
 static i64 lastFunctionTime;
 static std::vector<void*> functionCallStack;
-
 static std::set<GPUTimer*> gpuTimers;
-
-// TODO: Make sure to not use queries if the drivers don't support it
 static bool supportsQueries = true;
 
 DECLARE_HOTKEY(KEY_P, {
@@ -41,7 +50,7 @@ class $modify(MyCCDisplayLinkDirector, cocos2d::CCDisplayLinkDirector) {
 
         if (takeSnapshotNextFrame) {
             isTakingSnapshot = true;
-            profiler::isTakingGPUTime = false;//Renderer::get() != nullptr;
+            profiler::isTakingGPUTime = false;
             takeSnapshotNextFrame = false;
             timeSpentInFunction.clear();
             if (!profiler::isTakingGPUTime)
@@ -53,7 +62,6 @@ class $modify(MyCCDisplayLinkDirector, cocos2d::CCDisplayLinkDirector) {
         
         if (isTakingSnapshot) {
             isTakingSnapshot = false;
-
             processTime = getTime() - processTime;
 
             i64 gpuTime = 0;
@@ -76,7 +84,6 @@ class $modify(MyCCDisplayLinkDirector, cocos2d::CCDisplayLinkDirector) {
             );
         
             i32 functionSumTime = 0;
-
             for (auto [name, time] : functionsTime) {
                 log::info("- {} : {}ms", (const char*)name, (double)time / 1000000.0);
                 functionSumTime += time;
@@ -136,15 +143,6 @@ void removeTimer(GPUTimer* timer) {
 
 }
 
-#include <Geode/modify/CCSprite.hpp>
-// _PROFILER_HOOK_VOID(cocos2d::CCSprite, updateTransform);
-// _PROFILER_HOOK_VOID(cocos2d::CCSprite, setColor, const cocos2d::ccColor3B&);
-// _PROFILER_HOOK_VOID(cocos2d::CCSprite, setOpacity, unsigned char);
-
-#include <Geode/modify/CCNodeRGBA.hpp>
-// _PROFILER_HOOK_VOID(cocos2d::CCNodeRGBA, setColor, const cocos2d::ccColor3B&);
-// _PROFILER_HOOK_VOID(cocos2d::CCNodeRGBA, updateDisplayedColor, const cocos2d::ccColor3B&);
-
 #include <Geode/modify/CCDisplayLinkDirector.hpp>
 _PROFILER_HOOK_VOID(cocos2d::CCDisplayLinkDirector, mainLoop);
 
@@ -163,9 +161,6 @@ _PROFILER_HOOK_VOID(cocos2d::CCEGLView, swapBuffers);
 #include <Geode/modify/PlayLayer.hpp>
 _PROFILER_HOOK_VOID(PlayLayer, updateVisibility, float);
 
-#include <Geode/modify/CCNode.hpp>
-// _PROFILER_HOOK_VOID(cocos2d::CCNode, visit);
-
 #include <Geode/modify/GJEffectManager.hpp>
 _PROFILER_HOOK_VOID(GJEffectManager, prepareMoveActions, float, bool);
 
@@ -181,3 +176,5 @@ _PROFILER_HOOK_VOID(GJBaseGameLayer, processPlayerFollowActions, float);
 _PROFILER_HOOK_VOID(GJBaseGameLayer, processAdvancedFollowActions, float);
 _PROFILER_HOOK_VOID(GJBaseGameLayer, processFollowActions);
 _PROFILER_HOOK_VOID(GJBaseGameLayer, processMoveActionsStep, float, bool);
+
+#endif

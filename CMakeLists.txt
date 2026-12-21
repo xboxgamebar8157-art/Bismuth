@@ -22,6 +22,13 @@ if (NOT ANDROID)
 endif()
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
+
+list(FILTER SOURCES EXCLUDE REGEX ".*/unused/.*")
+
+if (ANDROID)
+    list(FILTER SOURCES EXCLUDE REGEX ".*/decomp/.*")
+endif()
+
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
 set(ENABLE_OPT OFF CACHE BOOL "" FORCE)

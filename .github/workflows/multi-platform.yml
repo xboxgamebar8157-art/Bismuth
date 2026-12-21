@@ -11,7 +11,7 @@ jobs:
         config:
           - name: Windows
             os: windows-latest
-
+        
           - name: Android32
             os: ubuntu-latest
             target: Android32
@@ -29,9 +29,25 @@ jobs:
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
-          sdk: v5.11.2
           combine: true
           target: ${{ matrix.config.target }}
+
+      - name: Giai ma dia chi Crash (Android64)
+        if: matrix.config.name == 'Android64'
+        run: |
+          SO_FILE=$(find . -name "iliashdz.bismuth.android64.so" | head -n 1)
+          ADDR2LINE=$(find "$ANDROID_NDK_HOME" "$ANDROID_HOME" /usr/local/lib/android/sdk -name "llvm-addr2line" 2>/dev/null | head -n 1)
+
+          echo "========================================"
+          echo "File .so tim thay: $SO_FILE"
+          echo "Cong cu addr2line: $ADDR2LINE"
+          echo "========================================"
+
+          if [ -n "$SO_FILE" ] && [ -n "$ADDR2LINE" ]; then
+            "$ADDR2LINE" -f -C -p -e "$SO_FILE" 0xe319c 0xbdd8c
+          else
+            echo "Khong tim thay file .so hoac llvm-addr2line!"
+          fi
 
   package:
     name: Package builds

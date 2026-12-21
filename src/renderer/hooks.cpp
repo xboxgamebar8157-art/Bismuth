@@ -1,7 +1,9 @@
 #include "Geode/cocos/CCDirector.h"
 #include "Renderer.hpp"
-#include <decomp/PlayLayer.hpp>
-#include <decomp/GJBaseGameLayer.hpp>
+#ifndef BISMUTH_ANDROID
+    #include <decomp/PlayLayer.hpp>
+    #include <decomp/GJBaseGameLayer.hpp>
+#endif
 #include "../cl.hpp"
 #include "OverdrawView.hpp"
 #include "../HotKey.hpp"
@@ -90,15 +92,15 @@ class $modify(MyPlayLayer, PlayLayer) {
             renderer->getGroupManager().restoreCheckpoint(object);
     }
 
-    void checkForEnd() {
 #ifndef BISMUTH_ANDROID
+    void checkForEnd() {
         auto renderer = Renderer::get();
         if (renderer && renderer->useOptimizations() && m_endPortal)
             m_endPortal->updateEndPos(false);
-#endif
 
         PlayLayer::checkForEnd();
     }
+#endif
 };
 
 #include <Geode/modify/CheckpointObject.hpp>
@@ -120,15 +122,8 @@ class $modify(MyCheckpointObject, CheckpointObject) {
 };
 #include <Geode/modify/GJBaseGameLayer.hpp>
 class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
-    void update(float dt) {
-        GJBaseGameLayer::update(dt);
-    }
-
+#ifndef BISMUTH_ANDROID
     void processMoveActions() {
-#ifdef BISMUTH_ANDROID
-        GJBaseGameLayer::processMoveActions();
-        return;
-#else
         auto renderer = Renderer::get();
         if (renderer == nullptr) {
             GJBaseGameLayer::processMoveActions();
@@ -186,14 +181,9 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
         }
 
         renderer->setDebugTextEntry("Physics objects moved", std::to_string(objectsMoved));
-#endif
     }
 
     void siphon_processRotationActions() {
-#ifdef BISMUTH_ANDROID
-        GJBaseGameLayer::processRotationActions();
-        return;
-#else
         auto renderer = Renderer::get();
         if (renderer == nullptr) {
             GJBaseGameLayer::processRotationActions();
@@ -250,14 +240,9 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
         renderer->setDebugTextEntry("Physics objects rotated", std::to_string(objectsRotated));
 
         ((decomp_GJBaseGameLayer*)this)->processRotationActions();
-#endif
     }
 
     void processRotationActions() {
-#ifdef BISMUTH_ANDROID
-        GJBaseGameLayer::processRotationActions();
-        return;
-#else
         auto renderer = Renderer::get();
         if (renderer == nullptr) {
             GJBaseGameLayer::processRotationActions();
@@ -268,18 +253,52 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             ((decomp_GJBaseGameLayer*)this)->optimized_processRotationActions();
         else
             siphon_processRotationActions();
-#endif
     }
 
     void processTransformActions(bool visibleFrame) {
-#ifndef BISMUTH_ANDROID
         if (Renderer::get()) {
             ((decomp_GJBaseGameLayer*)this)->optimized_processTransformActions(visibleFrame);
             return;
         }
-#endif
         GJBaseGameLayer::processTransformActions(visibleFrame);
     }
+
+    void siphon_processFollowActions() {
+        auto renderer = Renderer::get();
+
+        for (auto node : m_effectManager->m_unkVector6d8) {
+            i32 targetGroupId = node->getTag();
+            i32 followGroupId = node->m_unk074;
+
+            auto mainObject = tryGetMainObject(followGroupId);
+            if (mainObject == nullptr)
+                continue;
+
+            double moveX = 0.0, moveY = 0.0;
+            if (mainObject->m_unk4C4 == m_gameState.m_commandIndex) {
+                moveX = (mainObject->m_positionX - mainObject->m_lastPosition.x) * node->m_unk080;
+                moveY = (mainObject->m_positionY - mainObject->m_lastPosition.y) * node->m_unk088;
+            }
+
+            renderer->getGroupManager().moveGroup(targetGroupId, moveX, moveY);
+        }
+
+        GJBaseGameLayer::processFollowActions();
+    }
+
+    void processFollowActions() {
+        auto renderer = Renderer::get();
+        if (!renderer) {
+            GJBaseGameLayer::processFollowActions();
+            return;
+        }
+
+        if (renderer->useOptimizations())
+            ((decomp_GJBaseGameLayer*)this)->optimized_processFollowActions();
+        else
+            siphon_processFollowActions();
+    }
+#endif
 
     void triggerMoveCommand(EffectGameObject* object) {
         auto renderer = Renderer::get();
@@ -326,52 +345,6 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
         return true;
     }
 
-    void siphon_processFollowActions() {
-#ifdef BISMUTH_ANDROID
-        GJBaseGameLayer::processFollowActions();
-        return;
-#else
-        auto renderer = Renderer::get();
-
-        for (auto node : m_effectManager->m_unkVector6d8) {
-            i32 targetGroupId = node->getTag();
-            i32 followGroupId = node->m_unk074;
-
-            auto mainObject = tryGetMainObject(followGroupId);
-            if (mainObject == nullptr)
-                continue;
-
-            double moveX = 0.0, moveY = 0.0;
-            if (mainObject->m_unk4C4 == m_gameState.m_commandIndex) {
-                moveX = (mainObject->m_positionX - mainObject->m_lastPosition.x) * node->m_unk080;
-                moveY = (mainObject->m_positionY - mainObject->m_lastPosition.y) * node->m_unk088;
-            }
-
-            renderer->getGroupManager().moveGroup(targetGroupId, moveX, moveY);
-        }
-
-        GJBaseGameLayer::processFollowActions();
-#endif
-    }
-
-    void processFollowActions() {
-#ifdef BISMUTH_ANDROID
-        GJBaseGameLayer::processFollowActions();
-        return;
-#else
-        auto renderer = Renderer::get();
-        if (!renderer) {
-            GJBaseGameLayer::processFollowActions();
-            return;
-        }
-
-        if (renderer->useOptimizations())
-            ((decomp_GJBaseGameLayer*)this)->optimized_processFollowActions();
-        else
-            siphon_processFollowActions();
-#endif
-    }
-
     void toggleGroup(int id, bool activate) {
         GJBaseGameLayer::toggleGroup(id, activate);
         auto renderer = Renderer::get();
@@ -379,13 +352,7 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             renderer->getGroupManager().toggleGroup(id, activate);
     }
 };
-#include <Geode/modify/CCDisplayLinkDirector.hpp>
-class $modify(RendererCCDisplayLinkDirector, CCDisplayLinkDirector) {
-    void mainLoop() {
-        CCDisplayLinkDirector::mainLoop();
-    }
-};
-
+#ifndef BISMUTH_ANDROID
 class OnMenuLoad;
 
 OnMenuLoad* menuLoad = nullptr;
@@ -394,7 +361,6 @@ static bool hasAlreadyDoneMenuLoad = false;
 class OnMenuLoad : public CCNode {
 public:
     void showLoadAlerts() {
-#ifndef BISMUTH_ANDROID
         if (!isOpenGLAtLeastVersion(4, 3)) {
             std::string version = (const char*)glGetString(GL_VERSION);
             std::transform(version.begin(), version.end(), version.begin(), [](char ch) { return std::tolower(ch); });
@@ -435,7 +401,6 @@ public:
                 "Ok"
             )->show();
         }
-#endif
     }
 
     void onLoad() {
@@ -466,6 +431,7 @@ class $modify(MyLoadingLayer, LoadingLayer) {
         }
     }
 };
+#endif
 
 #include <Geode/modify/LevelEditorLayer.hpp>
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {

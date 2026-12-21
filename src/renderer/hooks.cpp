@@ -10,9 +10,6 @@ using namespace geode::prelude;
 
 static bool newPlayLayer = false;
 
-// static CCLabelBMFont* fpsLabel = nullptr;
-// static float fpsUpdateTimer = 0.0f;
-
 #include <Geode/modify/PlayLayer.hpp>
 class $modify(MyPlayLayer, PlayLayer) {
     void setupHasCompleted() {
@@ -24,48 +21,19 @@ class $modify(MyPlayLayer, PlayLayer) {
     bool init(GJGameLevel *level, bool useReplay, bool dontCreateObjects) {
         bool ret = PlayLayer::init(level, useReplay, dontCreateObjects);
 
-        if (ret) {
+        if (ret && m_objectLayer) {
             auto view = OverdrawView::create();
             if (view) {
-                m_objectLayer->addChild(view->getPreDrawNode(), -10000);
+                if (view->getPreDrawNode())
+                    m_objectLayer->addChild(view->getPreDrawNode(), -10000);
                 m_objectLayer->addChild(view, 10000);
-                addChild(view->getText(), 10000);
+                if (view->getText())
+                    addChild(view->getText(), 10000);
             }
-
-/*
-            float x = 5;//;
-
-            fpsUpdateTimer = 0.0f;
-            fpsLabel = CCLabelBMFont::create("4645 FPS", "bigFont.fnt");
-            fpsLabel->setAnchorPoint({0, 1});
-            fpsLabel->setPosition({x + CCDirector::get()->getWinSize().width / 2, CCDirector::get()->getWinSize().height});
-            fpsLabel->setScale(1.5);
-            addChild(fpsLabel);
-            
-            auto label = CCLabelBMFont::create("Vanilla", "bigFont.fnt");
-            label->setAnchorPoint({0, 0});
-            label->setPosition({x, 3});
-            label->setScale(1.2);
-            addChild(label);
-            
-            label = CCLabelBMFont::create("Bismuth mod", "bigFont.fnt");
-            label->setAnchorPoint({0, 0});
-            label->setPosition({x + CCDirector::get()->getWinSize().width / 2, 3});
-            label->setScale(1.2);
-            addChild(label);
-
-            auto box = CCLayerColor::create();
-            box->ignoreAnchorPointForPosition(false);
-            box->setAnchorPoint({1, 0});
-            box->setPosition({CCDirector::get()->getWinSize().width, 0});
-            box->setColor({0, 0, 0});
-            addChild(box);
-*/
         }
         return ret;
     }
 
-    // This gets called from inside PlayLayer::setupHasCompleted()
     void resetLevel() {
         if (newPlayLayer) {
             auto batchLayer = this->m_objectLayer;
@@ -91,14 +59,16 @@ class $modify(MyPlayLayer, PlayLayer) {
         if (renderer)
             renderer->update(dt);
 
+#ifndef BISMUTH_ANDROID
         if (renderer && renderer->useOptimizations()) {
             ((decomp_PlayLayer*)this)->optimized_updateVisibility(dt);
             return;
         }
+#endif
 
         PlayLayer::updateVisibility(dt);
 
-        if (renderer)
+        if (renderer && m_player1)
             Renderer::get()->audioScale = m_player1->m_audioScale;
     }
 
@@ -121,9 +91,11 @@ class $modify(MyPlayLayer, PlayLayer) {
     }
 
     void checkForEnd() {
+#ifndef BISMUTH_ANDROID
         auto renderer = Renderer::get();
         if (renderer && renderer->useOptimizations() && m_endPortal)
             m_endPortal->updateEndPos(false);
+#endif
 
         PlayLayer::checkForEnd();
     }
@@ -146,40 +118,17 @@ class $modify(MyCheckpointObject, CheckpointObject) {
         return true;
     }
 };
-
-static void removeDecoObjects(CCArray* array) {
-    for (u32 i = 0; i < array->count();) {
-        auto object = (GameObject*)array->objectAtIndex(i);
-        if (object->m_objectType == GameObjectType::Decoration)
-            array->removeObjectAtIndex(i);
-        else
-            i++;
-    }
-}
-
 #include <Geode/modify/GJBaseGameLayer.hpp>
 class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
     void update(float dt) {
-/*
-        auto director = CCDirector::get();
-        int fps = lroundf(director->m_uFrames / director->m_fFpsAccumDt);
-
-        fpsUpdateTimer += director->getDeltaTime();
-
-        while (fpsUpdateTimer >= 0.1f) {
-            fpsUpdateTimer -= 0.1f;
-            if (fpsLabel && fps != 0)
-                fpsLabel->setString(fmt::format("{} FPS", fps).c_str());
-        }
-
-        if (director->m_pFPSNode)
-            director->m_pFPSNode->setVisible(false);
-*/
-
         GJBaseGameLayer::update(dt);
     }
 
     void processMoveActions() {
+#ifdef BISMUTH_ANDROID
+        GJBaseGameLayer::processMoveActions();
+        return;
+#else
         auto renderer = Renderer::get();
         if (renderer == nullptr) {
             GJBaseGameLayer::processMoveActions();
@@ -197,9 +146,7 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 
             renderer->getGroupManager().moveGroup(groupId, node->m_unk038, node->m_unk040);
 
-            // bool cond = groupId == 8;
-
-            if (renderer->useOptimizations()/* && !cond*/) {
+            if (renderer->useOptimizations()) {
                 auto objects = renderer->getGroupManager().getVanillaRotateGroup(groupId);
                 objectsMoved += objects.size();
 
@@ -239,9 +186,14 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
         }
 
         renderer->setDebugTextEntry("Physics objects moved", std::to_string(objectsMoved));
+#endif
     }
 
     void siphon_processRotationActions() {
+#ifdef BISMUTH_ANDROID
+        GJBaseGameLayer::processRotationActions();
+        return;
+#else
         auto renderer = Renderer::get();
         if (renderer == nullptr) {
             GJBaseGameLayer::processRotationActions();
@@ -298,9 +250,14 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
         renderer->setDebugTextEntry("Physics objects rotated", std::to_string(objectsRotated));
 
         ((decomp_GJBaseGameLayer*)this)->processRotationActions();
+#endif
     }
 
     void processRotationActions() {
+#ifdef BISMUTH_ANDROID
+        GJBaseGameLayer::processRotationActions();
+        return;
+#else
         auto renderer = Renderer::get();
         if (renderer == nullptr) {
             GJBaseGameLayer::processRotationActions();
@@ -311,13 +268,17 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             ((decomp_GJBaseGameLayer*)this)->optimized_processRotationActions();
         else
             siphon_processRotationActions();
+#endif
     }
 
     void processTransformActions(bool visibleFrame) {
-        if (Renderer::get())
+#ifndef BISMUTH_ANDROID
+        if (Renderer::get()) {
             ((decomp_GJBaseGameLayer*)this)->optimized_processTransformActions(visibleFrame);
-        else
-            GJBaseGameLayer::processTransformActions(visibleFrame);
+            return;
+        }
+#endif
+        GJBaseGameLayer::processTransformActions(visibleFrame);
     }
 
     void triggerMoveCommand(EffectGameObject* object) {
@@ -356,16 +317,20 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
         if (!GJBaseGameLayer::init())
             return false;
 
-        m_areaTransformNode->setID("area-transform-node");
-        m_areaSkewNode->setID("area-skew-node");
-        m_areaScaleNode->setID("area-scale-node");
-        m_areaRotateNode->setID("area-rotate-node");
-        m_areaTransformNode2->setID("area-transform-node2");
+        if (m_areaTransformNode) m_areaTransformNode->setID("area-transform-node");
+        if (m_areaSkewNode) m_areaSkewNode->setID("area-skew-node");
+        if (m_areaScaleNode) m_areaScaleNode->setID("area-scale-node");
+        if (m_areaRotateNode) m_areaRotateNode->setID("area-rotate-node");
+        if (m_areaTransformNode2) m_areaTransformNode2->setID("area-transform-node2");
 
         return true;
     }
 
     void siphon_processFollowActions() {
+#ifdef BISMUTH_ANDROID
+        GJBaseGameLayer::processFollowActions();
+        return;
+#else
         auto renderer = Renderer::get();
 
         for (auto node : m_effectManager->m_unkVector6d8) {
@@ -378,17 +343,22 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
 
             double moveX = 0.0, moveY = 0.0;
             if (mainObject->m_unk4C4 == m_gameState.m_commandIndex) {
-                moveX = (mainObject->m_positionX - mainObject->m_lastPosition.x) * node->m_unk080; // followXMod
-                moveY = (mainObject->m_positionY - mainObject->m_lastPosition.y) * node->m_unk088; // followYMod
+                moveX = (mainObject->m_positionX - mainObject->m_lastPosition.x) * node->m_unk080;
+                moveY = (mainObject->m_positionY - mainObject->m_lastPosition.y) * node->m_unk088;
             }
 
             renderer->getGroupManager().moveGroup(targetGroupId, moveX, moveY);
         }
 
         GJBaseGameLayer::processFollowActions();
+#endif
     }
 
     void processFollowActions() {
+#ifdef BISMUTH_ANDROID
+        GJBaseGameLayer::processFollowActions();
+        return;
+#else
         auto renderer = Renderer::get();
         if (!renderer) {
             GJBaseGameLayer::processFollowActions();
@@ -399,6 +369,7 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             ((decomp_GJBaseGameLayer*)this)->optimized_processFollowActions();
         else
             siphon_processFollowActions();
+#endif
     }
 
     void toggleGroup(int id, bool activate) {
@@ -408,16 +379,9 @@ class $modify(RendererGJBaseGameLayer, GJBaseGameLayer) {
             renderer->getGroupManager().toggleGroup(id, activate);
     }
 };
-
 #include <Geode/modify/CCDisplayLinkDirector.hpp>
 class $modify(RendererCCDisplayLinkDirector, CCDisplayLinkDirector) {
     void mainLoop() {
-        auto ren = Renderer::get();
-        if (!ren) {
-            CCDisplayLinkDirector::mainLoop();
-            return;
-        }
-
         CCDisplayLinkDirector::mainLoop();
     }
 };
@@ -430,6 +394,7 @@ static bool hasAlreadyDoneMenuLoad = false;
 class OnMenuLoad : public CCNode {
 public:
     void showLoadAlerts() {
+#ifndef BISMUTH_ANDROID
         if (!isOpenGLAtLeastVersion(4, 3)) {
             std::string version = (const char*)glGetString(GL_VERSION);
             std::transform(version.begin(), version.end(), version.begin(), [](char ch) { return std::tolower(ch); });
@@ -470,6 +435,7 @@ public:
                 "Ok"
             )->show();
         }
+#endif
     }
 
     void onLoad() {
@@ -505,14 +471,17 @@ class $modify(MyLoadingLayer, LoadingLayer) {
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     bool init(GJGameLevel* level, bool noUI) {
         bool ret = LevelEditorLayer::init(level, noUI);
-        if (ret) {
+        if (ret && m_objectLayer && m_editorUI) {
             auto view = OverdrawView::create();
             if (view) {
-                m_objectLayer->addChild(view->getPreDrawNode(), -10000);
+                if (view->getPreDrawNode())
+                    m_objectLayer->addChild(view->getPreDrawNode(), -10000);
                 m_objectLayer->addChild(view, 10000);
 
-                m_editorUI->addChild(view->getText(), 10000);
-                view->getText()->setPosition({44, 116});
+                if (view->getText()) {
+                    m_editorUI->addChild(view->getText(), 10000);
+                    view->getText()->setPosition({44, 116});
+                }
             }
         }
         return ret;

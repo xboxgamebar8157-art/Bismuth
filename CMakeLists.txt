@@ -21,11 +21,9 @@ if (NOT ANDROID)
     endif()
 endif()
 
-# Tự động quét toàn bộ file .cpp trong thư mục src/
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
-# Cấu hình tối ưu cho glslang để giảm thời gian build trên GitHub Actions
 set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
 set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
 set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
@@ -53,21 +51,19 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(glm glslang OpenCL-Headers)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE
+target_link_libraries(${PROJECT_NAME}
     glm::glm
     glslang::glslang
     OpenCL::Headers
 )
 
-# Cấu hình riêng cho nền tảng Android (OpenGL ES 3.0 / 3.1)
 if (ANDROID)
-    target_link_libraries(${PROJECT_NAME} PRIVATE GLESv3 EGL)
+    target_link_libraries(${PROJECT_NAME} GLESv3 EGL)
     target_compile_definitions(${PROJECT_NAME} PRIVATE
         BISMUTH_ANDROID=1
         BISMUTH_USE_GLES=1
         CL_TARGET_OPENCL_VERSION=300
     )
-    # Giữ lại thông tin debug để soi Stack Trace khi game crash
     target_compile_options(${PROJECT_NAME} PRIVATE -g -O2)
 endif()
 

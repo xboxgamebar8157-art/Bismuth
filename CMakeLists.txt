@@ -9,6 +9,8 @@ else()
 endif()
 
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 project(Bismuth VERSION 1.1.1)
 
@@ -66,6 +68,7 @@ target_link_libraries(${PROJECT_NAME}
 
 if (ANDROID)
     target_link_libraries(${PROJECT_NAME} GLESv3 EGL)
+    target_link_options(${PROJECT_NAME} PRIVATE -Wl,--exclude-libs,ALL)
     target_compile_definitions(${PROJECT_NAME} PRIVATE
         BISMUTH_ANDROID=1
         BISMUTH_USE_GLES=1

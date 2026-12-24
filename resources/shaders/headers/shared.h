@@ -97,10 +97,10 @@ mat2 scaleMatrix(vec2 scale) {
     );
 }
 
-#define BITMAP_GET(B, I) ( ( (B)[(I) >> 5] >> ((I) & 0x1f) ) & 1 )
+#define BITMAP_GET(B, I) ( ( (B)[(I) >> 5] >> ((I) & 0x1f) ) & 1u )
 
-#define GET_LOW16(V)  ( (V)       & 0xffff )
-#define GET_HIGH16(V) ( (V >> 16) & 0xffff )
+#define GET_LOW16(V)  ( (V)       & 0xffffu )
+#define GET_HIGH16(V) ( (V >> 16) & 0xffffu )
 
 #define GLSL_ONLY(D) D
 #define CPP_ONLY(D)

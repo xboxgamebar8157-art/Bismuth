@@ -8,6 +8,7 @@
 #include <optional>
 #include <memory>
 #include <sstream>
+#include <cctype>
 
 #ifndef BISMUTH_ANDROID
     #include "glslang/MachineIndependent/Versions.h"
@@ -56,6 +57,28 @@ static void removeLinesStartingWith(std::string& string, const std::string& star
 }
 
 #ifdef BISMUTH_ANDROID
+
+static std::string fixGLESBitwiseLiterals(const std::string& src) {
+    std::string res;
+    res.reserve(src.size() + 256);
+    size_t i = 0;
+    while (i < src.size()) {
+        // Tự động thêm hậu tố 'u' vào mọi hằng số hex (0x...) chưa có 'u'/'U'
+        if (i + 2 < src.size() && src[i] == '0' && (src[i + 1] == 'x' || src[i + 1] == 'X')) {
+            res += src[i++];
+            res += src[i++];
+            while (i < src.size() && std::isxdigit(static_cast<unsigned char>(src[i]))) {
+                res += src[i++];
+            }
+            if (i >= src.size() || (src[i] != 'u' && src[i] != 'U')) {
+                res += 'u';
+            }
+        } else {
+            res += src[i++];
+        }
+    }
+    return res;
+}
 
 static std::optional<std::string> resolveIncludesSimple(const std::string& code, const asp::fs::Path& currentDir, int depth = 0) {
     if (depth > 16) {
@@ -120,6 +143,8 @@ static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path
     removeLinesStartingWith(codeOut, "#extension GL_ARB_shading_language_include");
     removeLinesStartingWith(codeOut, "#version");
     removeLinesStartingWith(codeOut, "#line");
+
+    codeOut = fixGLESBitwiseLiterals(codeOut);
 
     return "#version 310 es\n"
            "precision highp float;\n"

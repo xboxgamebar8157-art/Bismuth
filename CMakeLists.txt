@@ -33,12 +33,6 @@ endif()
 
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
-set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
-set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
-set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
-set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
-set(SKIP_GLSLANG_INSTALL ON CACHE BOOL "" FORCE)
-
 include(FetchContent)
 set(GH_HOST "https://github.com")
 
@@ -47,32 +41,33 @@ FetchContent_Declare(
     GIT_REPOSITORY "${GH_HOST}/g-truc/glm.git"
     GIT_TAG        0af55ccecd98d4e5a8d1fad7de25ba429d60e863
 )
-FetchContent_Declare(
-    glslang
-    GIT_REPOSITORY "${GH_HOST}/KhronosGroup/glslang.git"
-    GIT_TAG        vulkan-sdk-1.4.335
-)
-FetchContent_Declare(
-    OpenCL-Headers
-    GIT_REPOSITORY "${GH_HOST}/KhronosGroup/OpenCL-Headers.git"
-    GIT_TAG        v2026.05.29
-)
 
-FetchContent_MakeAvailable(glm glslang OpenCL-Headers)
+if (NOT ANDROID)
+    set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+    set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+    set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+    set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    set(SKIP_GLSLANG_INSTALL ON CACHE BOOL "" FORCE)
 
-target_link_libraries(${PROJECT_NAME}
-    glm::glm
-    glslang::glslang
-    OpenCL::Headers
-)
-
-if (ANDROID)
-    target_link_libraries(${PROJECT_NAME} GLESv3 EGL)
+    FetchContent_Declare(
+        glslang
+        GIT_REPOSITORY "${GH_HOST}/KhronosGroup/glslang.git"
+        GIT_TAG        vulkan-sdk-1.4.335
+    )
+    FetchContent_Declare(
+        OpenCL-Headers
+        GIT_REPOSITORY "${GH_HOST}/KhronosGroup/OpenCL-Headers.git"
+        GIT_TAG        v2026.05.29
+    )
+    FetchContent_MakeAvailable(glm glslang OpenCL-Headers)
+    target_link_libraries(${PROJECT_NAME} glm::glm glslang::glslang OpenCL::Headers)
+else()
+    FetchContent_MakeAvailable(glm)
+    target_link_libraries(${PROJECT_NAME} glm::glm GLESv3 EGL)
     target_link_options(${PROJECT_NAME} PRIVATE -Wl,--exclude-libs,ALL)
     target_compile_definitions(${PROJECT_NAME} PRIVATE
         BISMUTH_ANDROID=1
         BISMUTH_USE_GLES=1
-        CL_TARGET_OPENCL_VERSION=300
     )
     target_compile_options(${PROJECT_NAME} PRIVATE -g -O2)
 endif()

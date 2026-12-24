@@ -62,6 +62,23 @@ jobs:
             "$ADDR2LINE" -f -C -p -e "$SO_FILE" 0xe319c 0xbdd8c
           fi
 
+      - name: Prepare Crash & Build Logs
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p collected_logs/crashlogs collected_logs/logs
+          find . -maxdepth 4 -type d -name "crashlogs" -exec cp -r {}/. collected_logs/crashlogs/ \; 2>/dev/null || true
+          find . -maxdepth 4 -type d -name "logs" -exec cp -r {}/. collected_logs/logs/ \; 2>/dev/null || true
+          find . -path "*/CMakeFiles/*.log" -exec cp {} collected_logs/logs/ \; 2>/dev/null || true
+
+      - name: Upload Build Crash Log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build crash log (${{ matrix.config.name }})
+          path: collected_logs/
+          if-no-files-found: warn
+
   package:
     name: Package builds
     runs-on: ubuntu-latest
@@ -71,7 +88,7 @@ jobs:
       - uses: geode-sdk/build-geode-mod/combine@main
         id: build
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v4
         with:
           name: Build Output
           path: ${{ steps.build.outputs.build-output }}

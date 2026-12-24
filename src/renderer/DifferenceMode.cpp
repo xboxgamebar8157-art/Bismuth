@@ -1,5 +1,7 @@
 #include "Geode/cocos/CCDirector.h"
-#include "Geode/cocos/platform/win32/CCGL.h"
+#ifdef _WIN32
+    #include "Geode/cocos/platform/win32/CCGL.h"
+#endif
 #include "Renderer.hpp"
 #include <Geode/binding/Standalones.hpp>
 #include <cstddef>
@@ -103,6 +105,7 @@ void DifferenceMode::destroyFramebuffers() {
     bismuthTexture = 0;
 }
 
+#ifndef BISMUTH_ANDROID
 #include <Geode/modify/CCDirector.hpp>
 class $modify(DifferenceModeCCDirector, CCDirector) {
     void drawScene() {
@@ -129,3 +132,4 @@ class $modify(DifferenceModeCCDirector, CCDirector) {
         m_fDeltaTime = oldDT;
     }
 };
+#endif

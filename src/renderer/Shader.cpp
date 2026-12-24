@@ -3,13 +3,17 @@
     #include "Geode/cocos/platform/win32/CCGL.h"
 #endif
 #include "common.hpp"
-#include "glslang/MachineIndependent/Versions.h"
 #include <Geode/Geode.hpp>
 #include <vector>
-#include <glslang/Public/ShaderLang.h>
-#include <SPIRV/GlslangToSpv.h>
 #include <optional>
 #include <memory>
+#include <sstream>
+
+#ifndef BISMUTH_ANDROID
+    #include "glslang/MachineIndependent/Versions.h"
+    #include <glslang/Public/ShaderLang.h>
+    #include <SPIRV/GlslangToSpv.h>
+#endif
 
 using namespace geode;
 
@@ -34,10 +38,97 @@ void printErrorLog(std::string str) {
         log::error("    {}", start);
 }
 
-/*
-    This is the main reason to use glslang. It is
-    to use the #include pre-processor.
-*/
+static void removeLinesStartingWith(std::string& string, const std::string& start) {
+    usize index;
+    while ((index = string.find("\n" + start)) != std::string::npos) {
+        index++;
+
+        usize afterIndex = index;
+        while (afterIndex < string.size() && string[afterIndex] != '\r' && string[afterIndex] != '\n')
+            afterIndex++;
+
+        std::string newCode = string.substr(0, index);
+        if (afterIndex < string.size())
+            newCode += string.substr(afterIndex, string.size() - afterIndex);
+
+        string = newCode;
+    }
+}
+
+#ifdef BISMUTH_ANDROID
+
+static std::optional<std::string> resolveIncludesSimple(const std::string& code, const asp::fs::Path& currentDir, int depth = 0) {
+    if (depth > 16) {
+        log::error("Shader #include depth exceeded");
+        return std::nullopt;
+    }
+
+    std::istringstream stream(code);
+    std::string line;
+    std::string out;
+
+    while (std::getline(stream, line)) {
+        std::string trimmed = line;
+        size_t firstNonSpace = trimmed.find_first_not_of(" \t\r");
+        if (firstNonSpace != std::string::npos)
+            trimmed = trimmed.substr(firstNonSpace);
+
+        if (trimmed.starts_with("#include")) {
+            size_t q1 = trimmed.find('"');
+            size_t q2 = (q1 != std::string::npos) ? trimmed.find('"', q1 + 1) : std::string::npos;
+            if (q1 != std::string::npos && q2 != std::string::npos) {
+                std::string incName = trimmed.substr(q1 + 1, q2 - q1 - 1);
+                asp::fs::Path incPath = incName;
+
+                auto incSource = readResourceFile(incPath);
+                if (!incSource && !currentDir.empty()) {
+                    incPath = currentDir / incName;
+                    incSource = readResourceFile(incPath);
+                }
+
+                if (!incSource) {
+                    log::error("could not include header file at: {}", incName);
+                    return std::nullopt;
+                }
+
+                auto resolved = resolveIncludesSimple(incSource.value(), incPath.parent_path(), depth + 1);
+                if (!resolved)
+                    return std::nullopt;
+
+                out += resolved.value() + "\n";
+                continue;
+            }
+        }
+        out += line + "\n";
+    }
+
+    return out;
+}
+
+static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path, std::string preCode, int) {
+    auto source = readResourceFile(path);
+    if (!source) {
+        geode::log::error("could not find shader at path: {}", path);
+        return std::nullopt;
+    }
+
+    auto resolved = resolveIncludesSimple(preCode + source.value(), path.parent_path());
+    if (!resolved)
+        return std::nullopt;
+
+    std::string codeOut = "\n" + resolved.value();
+    removeLinesStartingWith(codeOut, "#extension GL_ARB_shading_language_include");
+    removeLinesStartingWith(codeOut, "#version");
+    removeLinesStartingWith(codeOut, "#line");
+
+    return "#version 310 es\n"
+           "precision highp float;\n"
+           "precision highp int;\n"
+           "precision highp sampler2D;\n" + codeOut;
+}
+
+#else
+
 class CustomIncluder : public glslang::TShader::Includer {
 public:
     ~CustomIncluder() {
@@ -69,43 +160,6 @@ private:
 };
 
 static TBuiltInResource getDefaultResources();
-
-static void removeLinesStartingWith(std::string& string, const std::string& start) {
-    usize index;
-    while ((index = string.find("\n" + start)) != std::string::npos) {
-        index++;
-
-        usize afterIndex = index;
-        while (afterIndex < string.size() && string[afterIndex] != '\r' && string[afterIndex] != '\n')
-            afterIndex++;
-
-        std::string newCode = string.substr(0, index);
-        if (afterIndex < string.size())
-            newCode += string.substr(afterIndex, string.size() - afterIndex);
-
-        string = newCode;
-    }
-}
-
-static UPtr<glslang::TShader> createGLSLangShader(EShLanguage stage, const std::string& code, const std::string& name) {
-    auto shader = std::make_unique<glslang::TShader>(stage);
-
-    const char* str   = code.c_str();
-    const char* sname = name.c_str();
-    int length = code.size();
-
-    shader->setStringsWithLengthsAndNames(&str, &length, &sname, 1);
-
-    shader->setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientOpenGL, 450);
-    shader->setEnvClient(glslang::EShClientOpenGL, glslang::EShTargetOpenGL_450);
-    shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
-    shader->setOverrideVersion(450);
-    shader->setEntryPoint("main");
-    shader->setAutoMapLocations(true);
-    shader->setAutoMapBindings(true);
-
-    return shader;
-}
 
 static std::optional<std::string> preprocessShader(EShLanguage stage, std::string code, std::string name) {
     auto shader = std::make_unique<glslang::TShader>(stage);
@@ -144,39 +198,6 @@ static std::optional<std::string> preprocessShader(EShLanguage stage, std::strin
     return codeOut;
 }
 
-static UPtr<glslang::TShader> compileShader(EShLanguage stage, std::string code, std::string name) {
-    auto res = preprocessShader(stage, code, name);
-    if (!res)
-        return nullptr;
-
-    std::string resCode = res.value();
-    auto shader = std::make_unique<glslang::TShader>(stage);
-
-    const char* str   = resCode.c_str();
-    const char* sname = name.c_str();
-    int length = resCode.size();
-
-    shader->setStringsWithLengthsAndNames(&str, &length, &sname, 1);
-
-    shader->setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientOpenGL, 450);
-    shader->setEnvClient(glslang::EShClientOpenGL, glslang::EShTargetOpenGL_450);
-    shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
-    shader->setOverrideVersion(450);
-    shader->setEntryPoint("main");
-    shader->setAutoMapLocations(true);
-    shader->setAutoMapBindings(true);
-
-    CustomIncluder includer;
-    auto dres = getDefaultResources();
-
-    if (!shader->parse(&dres, 450, ENoProfile, false, false, EShMsgDefault, includer)) {
-        log::error("failed to compile shader {}:\n{}", name, shader->getInfoLog());
-        return nullptr;
-    }
-
-    return shader;
-}
-
 static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path, std::string preCode, EShLanguage stage) {
     auto source = readResourceFile(path);
     if (!source) {
@@ -192,16 +213,10 @@ static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path
     if (!isNVidiaGPU())
         removeLinesStartingWith(codeOut, "#line");
 
-#ifdef BISMUTH_ANDROID
-    removeLinesStartingWith(codeOut, "#version");
-    return "#version 310 es\n"
-           "precision highp float;\n"
-           "precision highp int;\n"
-           "precision highp sampler2D;\n" + codeOut;
-#else
     return "#version 430\n" + codeOut;
-#endif
 }
+
+#endif
 static bool isShaderSuccessOrPrintError(u32 shader, i32 type) {
     i32 success;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
@@ -266,8 +281,13 @@ UPtr<Shader> Shader::create(
 ) {
     auto preCode = generatePreCode(macroVariables);
 
+#ifdef BISMUTH_ANDROID
+    auto vertexSource   = preprocessShaderFile(vertexPath, preCode, 0);
+    auto fragmentSource = preprocessShaderFile(fragmentPath, preCode, 4);
+#else
     auto vertexSource   = preprocessShaderFile(vertexPath, preCode, EShLangVertex);
     auto fragmentSource = preprocessShaderFile(fragmentPath, preCode, EShLangFragment);
+#endif
     if (!vertexSource || !fragmentSource)
         return nullptr;
 
@@ -295,7 +315,11 @@ UPtr<Shader> Shader::create(
 UPtr<Shader> Shader::createCompute(const asp::fs::Path& path, std::map<std::string, std::string> macroVariables) {
     auto preCode = generatePreCode(macroVariables);
 
+#ifdef BISMUTH_ANDROID
+    auto source = preprocessShaderFile(path, preCode, 5);
+#else
     auto source = preprocessShaderFile(path, preCode, EShLangCompute);
+#endif
     if (!source)
         return nullptr;
 
@@ -407,7 +431,21 @@ void Shader::setTextureArray(u32 location, i32 count, cocos2d::CCTexture2D** tex
         glBindTexture(GL_TEXTURE_2D, textures[i]->getName());
     }
 }
+#ifndef BISMUTH_ANDROID
 static TBuiltInResource getDefaultResources() {
-    TBuiltInResource Resources;
+    TBuiltInResource Resources = {};
+    // Khởi tạo các giới hạn tài nguyên mặc định cho glslang (maxLights, maxTextureUnits, v.v.)
+    // ...
+    Resources.limits.nonInductiveForLoops                 = 1;
+    Resources.limits.whileLoops                           = 1;
+    Resources.limits.doWhileLoops                       = 1;
+    Resources.limits.generalUniformIndexing               = 1;
+    Resources.limits.generalAttributeMatrixVectorIndexing = 1;
+    Resources.limits.generalVaryingIndexing               = 1;
+    Resources.limits.generalSamplerIndexing               = 1;
+    Resources.limits.generalVariableIndexing              = 1;
+    Resources.limits.generalConstantMatrixVectorIndexing  = 1;
+
     return Resources;
 }
+#endif

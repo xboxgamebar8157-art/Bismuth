@@ -224,16 +224,19 @@ void ObjectBatch::finishWriting() {
     assert(vertexBuffer == nullptr);
 
     vertexCount = verticies.size();
-    // indexCount  = indicies.size();
 
     vertexBuffer      = Buffer::createStaticDraw("VertexBuffer", verticies.data(), vertexCount * sizeof(ObjectVertex));
     inputSpriteBuffer = Buffer::createStaticDraw("InputSpriteBuffer", inputSprites.data(), inputSprites.size() * sizeof(InputSprite));
 
+#ifdef BISMUTH_ANDROID
+    // PackedRawSprite trong shared.h có kích thước 32 byte (8 + 8 + 16)
+    packedRawSpriteBuffer = Buffer::createGPUExclusive("PackedRawSpriteBuffer", getSpriteCount() * 32);
+#else
     rawSpriteBuffer   = RawSprite::Buffer::create(getSpriteCount(), GL_DYNAMIC_DRAW, false);
+#endif
     culledIndexBuffer = Buffer::createGPUExclusive("CulledTriIndexBuffer", vertexCount / 3 * sizeof(u32));
 
     verticies.clear();
-    // indicies.clear();
     inputSprites.clear();
 
     for (auto blendStates : renderer.getPredictedObjectBlendStates())
@@ -241,6 +244,66 @@ void ObjectBatch::finishWriting() {
 
     workGroupScheduler.waitForJobs();
     workGroupScheduler.generateAllBuffers();
+}
+
+void ObjectBatch::draw(const LayerKey& layer) {
+    PROFILER_SCOPE("ObjectBatch::draw");
+
+    if (!shouldDraw(layer))
+        return;
+
+    auto spriteSheet = renderer.getSpriteSheetTexture(layer.spriteSheet);
+    if (!spriteSheet)
+        return;
+
+    const auto& range = sortedBatch->workGroupRangePerLayerKey[layer];
+
+    auto shader = renderer.getDrawingShader();
+    if (!shader->isInUse()) {
+        shader->use();
+#ifdef BISMUTH_ANDROID
+        packedRawSpriteBuffer->bindAsStorageBuffer(RAW_SPRITE_BINDING);
+#else
+        rawSpriteBuffer->bind();
+#endif
+        sortedBatch->drawCommandBuffer->bindAs(GL_DRAW_INDIRECT_BUFFER);
+        vertexBuffer->bindAsStorageBuffer(VERTEX_BUFFER_BINDING);
+        culledIndexBuffer->bindAsStorageBuffer(CULLED_TRI_INDEX_BUFFER);
+    }
+
+    ccGLBindTexture2D(spriteSheet->getName());
+
+    if (layer.blending || layer.spriteSheet == SpriteSheet::GLOW)
+        ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    else
+        ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
+#ifdef BISMUTH_ANDROID
+    for (u32 i = 0; i < range.count; i++) {
+        glDrawArraysIndirect(
+            GL_TRIANGLES,
+            (void*)((range.offset + i) * sizeof(DrawCommand))
+        );
+    }
+#else
+    glMultiDrawArraysIndirect(
+        GL_TRIANGLES,
+        (void*)(range.offset * sizeof(DrawCommand)),
+        range.count,
+        sizeof(DrawCommand)
+    );
+#endif
+
+    glMemoryBarrier(GL_ALL_BARRIER_BITS);
+}
+
+void ObjectBatch::prepareCullingComputeShader() {
+    inputSpriteBuffer->bindAsStorageBuffer(INPUT_SPRITE_BUFFER_BINDING);
+#ifdef BISMUTH_ANDROID
+    packedRawSpriteBuffer->bindAsStorageBuffer(RAW_SPRITE_BINDING);
+#else
+    rawSpriteBuffer->bind();
+#endif
 }
 
 void ObjectBatch::draw(const LayerKey& layer) {

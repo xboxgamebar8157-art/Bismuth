@@ -16,6 +16,14 @@ struct WorkGroupRange {
     u32 offset, count;
 };
 
+#ifdef BISMUTH_ANDROID
+struct alignas(16) SpriteRemapEntry {
+    u32 inputSpriteIndex;
+    u32 groupCombinationIndex;
+    glm::vec2 startPosition;
+};
+#endif
+
 struct SortedObjectBatch {
     u32 workGroupCount;
     std::map<LayerKey, WorkGroupRange> workGroupRangePerLayerKey;

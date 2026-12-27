@@ -97,21 +97,12 @@ void ObjectBatch::writeSpriteVertex(glm::vec2 pos) {
     vertex.spriteIndex = currentSpriteIndex;
 }
 
-/*
-void ObjectBatch::writeSpriteIndex(u32 index) {
-    indicies.push_back(currentSpriteVertexIndex + index);
-}
-*/
-
 void ObjectBatch::writeSpriteMeshFromConvexList(const ConvexList& list) {
     u32 vertexIndex = 0;
     list.triangulate([&](const glm::vec2& p1, const glm::vec2& p2, const glm::vec2& p3) {
         writeSpriteVertex(p1);
         writeSpriteVertex(p2);
         writeSpriteVertex(p3);
-        // writeSpriteIndex(vertexIndex + 0);
-        // writeSpriteIndex(vertexIndex + 1);
-        // writeSpriteIndex(vertexIndex + 2);
         vertexIndex += 3;
     });
 }
@@ -153,13 +144,6 @@ void ObjectBatch::addSprite(
             writeSpriteVertex({ 1, 1 });
             writeSpriteVertex({ 0, 1 });
             writeSpriteVertex({ 0, 0 });
-
-            // writeSpriteIndex(QUAD_BL);
-            // writeSpriteIndex(QUAD_TL);
-            // writeSpriteIndex(QUAD_TR);
-            // writeSpriteIndex(QUAD_BL);
-            // writeSpriteIndex(QUAD_TR);
-            // writeSpriteIndex(QUAD_BR);
         }
     }
 
@@ -219,7 +203,6 @@ void ObjectBatch::writeGameObject(GameObject* object) {
     object->setScaleX(originalScaleX);
     object->setScaleY(originalScaleY);
 }
-
 void ObjectBatch::finishWriting() {
     assert(vertexBuffer == nullptr);
 
@@ -229,7 +212,6 @@ void ObjectBatch::finishWriting() {
     inputSpriteBuffer = Buffer::createStaticDraw("InputSpriteBuffer", inputSprites.data(), inputSprites.size() * sizeof(InputSprite));
 
 #ifdef BISMUTH_ANDROID
-    // PackedRawSprite trong shared.h có kích thước 32 byte (8 + 8 + 16)
     packedRawSpriteBuffer = Buffer::createGPUExclusive("PackedRawSpriteBuffer", getSpriteCount() * 32);
 #else
     rawSpriteBuffer   = RawSprite::Buffer::create(getSpriteCount(), GL_DYNAMIC_DRAW, false);
@@ -297,60 +279,12 @@ void ObjectBatch::draw(const LayerKey& layer) {
     glMemoryBarrier(GL_ALL_BARRIER_BITS);
 }
 
-void ObjectBatch::prepareCullingComputeShader() {
-    inputSpriteBuffer->bindAsStorageBuffer(INPUT_SPRITE_BUFFER_BINDING);
-#ifdef BISMUTH_ANDROID
-    packedRawSpriteBuffer->bindAsStorageBuffer(RAW_SPRITE_BINDING);
-#else
-    rawSpriteBuffer->bind();
-#endif
-}
-
-void ObjectBatch::draw(const LayerKey& layer) {
-    PROFILER_SCOPE("ObjectBatch::draw");
-
-    if (!shouldDraw(layer))
-        return;
-
-    auto spriteSheet = renderer.getSpriteSheetTexture(layer.spriteSheet);
-    if (!spriteSheet)
-        return;
-
-    const auto& range = sortedBatch->workGroupRangePerLayerKey[layer];
-
-    auto shader = renderer.getDrawingShader();
-    if (!shader->isInUse()) {
-        shader->use();
-        rawSpriteBuffer->bind();
-        sortedBatch->drawCommandBuffer->bindAs(GL_DRAW_INDIRECT_BUFFER);
-        vertexBuffer->bindAsStorageBuffer(VERTEX_BUFFER_BINDING);
-        culledIndexBuffer->bindAsStorageBuffer(CULLED_TRI_INDEX_BUFFER);
-    }
-
-    ccGLBindTexture2D(spriteSheet->getName());
-
-    if (layer.blending || layer.spriteSheet == SpriteSheet::GLOW)
-        ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE);
-    else
-        ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-
-    glMultiDrawArraysIndirect(
-        GL_TRIANGLES,
-        (void*)(range.offset * sizeof(DrawCommand)),
-        range.count,
-        sizeof(DrawCommand)
-    );
-
-    glMemoryBarrier(GL_ALL_BARRIER_BITS);
-}
-
 void ObjectBatch::predraw() {
     PROFILER_SCOPE("ObjectBatch::predraw");
     cullingComputeShaderTimer.start();
 
     const auto& blendStates = renderer.getColorChannelBlendStates();
 
-    // This uses a different thread to avoid a lag spike
     auto newSortedBatch = workGroupScheduler.fetchSortedBatchForBlendStates(blendStates);
     if (newSortedBatch)
         sortedBatch = newSortedBatch;
@@ -376,5 +310,9 @@ void ObjectBatch::predraw() {
 
 void ObjectBatch::prepareCullingComputeShader() {
     inputSpriteBuffer->bindAsStorageBuffer(INPUT_SPRITE_BUFFER_BINDING);
+#ifdef BISMUTH_ANDROID
+    packedRawSpriteBuffer->bindAsStorageBuffer(RAW_SPRITE_BINDING);
+#else
     rawSpriteBuffer->bind();
+#endif
 }

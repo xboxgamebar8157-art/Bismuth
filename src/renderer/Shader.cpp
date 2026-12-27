@@ -157,11 +157,32 @@ static std::string fixGLESBitwiseLiterals(const std::string& src) {
     return res;
 }
 
-static std::optional<std::string> resolveIncludesSimple(const std::string& code, const asp::fs::Path& currentDir, int depth = 0) {
-    if (depth > 16) {
-        log::error("Shader #include depth exceeded");
+static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path, std::string preCode, int) {
+    auto source = readResourceFile(path);
+    if (!source) {
+        geode::log::error("could not find shader at path: {}", path);
         return std::nullopt;
     }
+
+    auto resolved = resolveIncludesSimple(preCode + source.value(), path.parent_path());
+    if (!resolved)
+        return std::nullopt;
+
+    std::string codeOut = "\n" + resolved.value();
+    codeOut = stripCppBlocks(codeOut);
+    removeLinesStartingWith(codeOut, "#extension GL_ARB_shading_language_include");
+    removeLinesStartingWith(codeOut, "#version");
+    removeLinesStartingWith(codeOut, "#line");
+    removeLinesStartingWith(codeOut, "#pragma");
+
+    codeOut = fixGLESBitwiseLiterals(codeOut);
+
+    return "#version 310 es\n"
+           "#define BISMUTH_ANDROID 1\n"
+           "precision highp float;\n"
+           "precision highp int;\n"
+           "precision highp sampler2D;\n" + codeOut;
+}
 
     std::istringstream stream(code);
     std::string line;

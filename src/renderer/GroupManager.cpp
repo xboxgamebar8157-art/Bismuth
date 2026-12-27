@@ -389,6 +389,9 @@ struct PulseEntry {
         PackedHSV hsv;
         ccColor4B color;
     };
+#ifdef BISMUTH_ANDROID
+    u32 _pad = 0;
+#endif
 
     inline static PulseEntry fromAction(const PulseEffectAction& action) {
         PulseEntry ret;

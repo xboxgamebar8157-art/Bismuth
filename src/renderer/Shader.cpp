@@ -81,11 +81,15 @@ static std::string stripCppBlocks(const std::string& src) {
         else
             trimmed.clear();
 
-        if (trimmed.starts_with("#ifdef __cplusplus") || trimmed.starts_with("#ifndef GLSL")) {
+        if (trimmed.starts_with("#ifdef __cplusplus") ||
+            trimmed.starts_with("#if defined(__cplusplus)") ||
+            trimmed.starts_with("#ifndef GLSL")) {
             stateStack.push_back(1);
             continue;
         }
-        if (trimmed.starts_with("#ifndef __cplusplus") || trimmed.starts_with("#ifdef GLSL")) {
+        if (trimmed.starts_with("#ifndef __cplusplus") ||
+            trimmed.starts_with("#if !defined(__cplusplus)") ||
+            trimmed.starts_with("#ifdef GLSL")) {
             stateStack.push_back(2);
             continue;
         }
@@ -152,6 +156,7 @@ static std::string fixGLESBitwiseLiterals(const std::string& src) {
     }
     return res;
 }
+
 static std::optional<std::string> resolveIncludesSimple(const std::string& code, const asp::fs::Path& currentDir, int depth = 0) {
     if (depth > 16) {
         log::error("Shader #include depth exceeded");
@@ -225,7 +230,6 @@ static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path
            "precision highp int;\n"
            "precision highp sampler2D;\n" + codeOut;
 }
-
 #else
 
 class CustomIncluder : public glslang::TShader::Includer {
@@ -316,7 +320,8 @@ static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path
 }
 
 #endif
-static bool isShaderSuccessOrPrintError(u32 shader, i32 type) {
+
+static bool isShaderSuccessOrPrintError(u32 shader, i32 type, const char* source = nullptr) {
     i32 success;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
     if (!success) {
@@ -331,6 +336,16 @@ static bool isShaderSuccessOrPrintError(u32 shader, i32 type) {
         }
         geode::log::error("failed to compile {} shader:", shaderType);
         printErrorLog(log);
+        if (source) {
+            std::istringstream ss(source);
+            std::string l;
+            int lineNum = 1;
+            while (std::getline(ss, l)) {
+                if (lineNum >= 180 && lineNum <= 215)
+                    geode::log::error("{}: {}", lineNum, l);
+                lineNum++;
+            }
+        }
         return false;
     }
     return true;
@@ -340,7 +355,7 @@ static u32 createShader(i32 type, const char* source) {
     u32 shader = glCreateShader(type);
     glShaderSource(shader, 1, &source, NULL);
     glCompileShader(shader);
-    if (!isShaderSuccessOrPrintError(shader, type)) {
+    if (!isShaderSuccessOrPrintError(shader, type, source)) {
         glDeleteShader(shader);
         return 0;
     }

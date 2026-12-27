@@ -98,10 +98,6 @@ private:
 #endif
     UPtr<Buffer> culledIndexBuffer = nullptr;
 
-    // GPU buffers
-    UPtr<RawSprite::Buffer> rawSpriteBuffer = nullptr;
-    UPtr<Buffer> culledIndexBuffer = nullptr;
-
     GPUTimer cullingComputeShaderTimer { "Culling compute shader time" };
 
     WorkGroupScheduler workGroupScheduler;

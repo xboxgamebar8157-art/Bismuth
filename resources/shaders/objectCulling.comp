@@ -4,22 +4,25 @@
 
 layout (local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 
-/*
-    This buffer contains indicies into the input sprite buffer
-    that are ordered by how they should be drawn on screen.
-    This buffer can change depending on the blending states.
-*/
+#ifdef BISMUTH_ANDROID
+struct SpriteRemapEntry {
+    uint inputSpriteIndex;
+    uint groupCombinationIndex;
+    vec2 startPosition;
+};
+STORAGE_BUFFER(SPRITE_REMAP_BUFFER_BINDING) SpriteRemapBuffer {
+    SpriteRemapEntry u_spriteRemapEntries[];
+};
+#else
 STORAGE_BUFFER(SPRITE_REMAP_BUFFER_BINDING) SpriteRemapBuffer {
     uint u_spriteRemapIndicies[];
 };
-
-//// DRAW COMMANDS BUFFER ////
+#endif
 
 STORAGE_BUFFER(DRAW_COMMAND_BUFFER_BINDING) DrawCommandBuffer {
     DrawCommand u_drawCommands[];
 };
 
-//// GLOBALS ////
 uint objectFlags;
 uint objectIndex;
 uint spriteType;
@@ -27,25 +30,27 @@ vec2 objectPosition;
 vec2 vertexOffset;
 uint culledIndexBufferOutputIndex = 0;
 
-//// HELPER FUNCTION PREDECLARATIONS ////
 bool isObjectOnScreen();
 float calculateAudioScale();
 vec4 calculateInvisibleBlockColorAndOpacity(vec4 color);
 
-//// PROCESS SPRITE FUNCTION ////
 void processSprite(uint preCulledSpriteIndex) {
+#ifdef BISMUTH_ANDROID
+    vec2 startPosition         = u_spriteRemapEntries[preCulledSpriteIndex].startPosition;
+    uint groupCombinationIndex = u_spriteRemapEntries[preCulledSpriteIndex].groupCombinationIndex;
+    uint spriteIndex           = u_spriteRemapEntries[preCulledSpriteIndex].inputSpriteIndex;
+#else
     vec2 startPosition         = PreCulledSprite_startPosition[preCulledSpriteIndex];
     uint groupCombinationIndex = PreCulledSprite_groupCombinationIndex[preCulledSpriteIndex];
+    uint spriteIndex           = u_spriteRemapIndicies[preCulledSpriteIndex];
+#endif
 
-    //// APPLY GROUP COMBINATION STATE ////
     GroupCombinationState state = u_groupCombinationStates[groupCombinationIndex];
 
     objectPosition = state.positionalTransform * startPosition + state.offset;
 
     if (!isObjectOnScreen())
         return;
-
-    uint spriteIndex = u_spriteRemapIndicies[preCulledSpriteIndex];
 
     InputSprite sprite = u_inputSprites[spriteIndex];
     objectIndex = sprite.objectIndex;
@@ -54,33 +59,26 @@ void processSprite(uint preCulledSpriteIndex) {
 
     objectFlags = object.flags;
 
-    //// APPLY LOCAL TRANSFORM ////
     mat2 objectLocalTransform = mat2(1.0);
 
-    if ((objectFlags & OBJECT_FLAG_IS_STATIC_OBJECT) == 0)
+    if ((objectFlags & OBJECT_FLAG_IS_STATIC_OBJECT) == 0u)
         objectLocalTransform = state.localTransform;
 
-    if (object.rotationSpeed != 0.0) // TODO: Just supply rotation speed in radians instead
+    if (object.rotationSpeed != 0.0)
         objectLocalTransform = rotationMatrix(-object.rotationSpeed * u_timer / 180.0 * PI) * objectLocalTransform;
 
-    if ((objectFlags & OBJECT_FLAG_USES_AUDIO_SCALE) != 0)
+    if ((objectFlags & OBJECT_FLAG_USES_AUDIO_SCALE) != 0u)
         objectLocalTransform = scaleMatrix(vec2(calculateAudioScale())) * objectLocalTransform;
 
     if (u_levelFlipProgress != 0.0 && u_levelFlipProgress != 1.0) {
         objectPosition.x += ((u_winSizeWidth / u_gameStateCameraZoom) - ((objectPosition.x - u_gameStateCameraPositionX) + (objectPosition.x - u_gameStateCameraPositionX))) * u_levelFlipProgress;
 
-        // FIXME: Make sure its same condition as 'pastSecondHalf' in https://github.com/StarryDawn72/open-source-gd-project/blob/main/versions/2.2091/PlayLayer/screenFlipObject.cpp
         if (u_levelFlipProgress >= 0.5)
             objectLocalTransform = scaleMatrix(vec2(-1, 1)) * objectLocalTransform;
-
-        // objectLocalTransform = scaleMatrix(vec2((1 - u_levelFlipProgress) * 2 - 1, 1)) * objectLocalTransform;
     }
 
-    //// CALCULATE OBJECT COLOR ////
     uint colorChannel;
-
     spriteType = sprite.spriteType;
-
     vec4 color = vec4(1, 1, 1, 1);
 
     switch (spriteType) {
@@ -94,10 +92,10 @@ void processSprite(uint preCulledSpriteIndex) {
     if (colorChannel == COLOR_CHANNEL_LIGHTER) {
         color = getColorChannelColor(object.baseColorChannelId);
         
-        if (state.pulseIndex != 0)
+        if (state.pulseIndex != 0u)
             color = applyPulseEntries(color, state.pulseIndex, true);
 
-        if ((objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0)
+        if ((objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0u)
             color = applyHSV(object.baseHSV, color);
 
         HSVStruct hsv;
@@ -111,7 +109,7 @@ void processSprite(uint preCulledSpriteIndex) {
     } else {
         color = getColorChannelColor(colorChannel);
         
-        if (state.pulseIndex != 0)
+        if (state.pulseIndex != 0u)
             color = applyPulseEntries(color, state.pulseIndex, spriteType != SPRITE_TYPE_DETAIL);
     }
 
@@ -122,25 +120,23 @@ void processSprite(uint preCulledSpriteIndex) {
     float glowOpacity       = opacityValues.z;
 
     if (spriteType == SPRITE_TYPE_GLOW) {
-        if ((objectFlags & OBJECT_FLAG_HAS_STATIC_GLOW_COLOR) != 0)
+        if ((objectFlags & OBJECT_FLAG_HAS_STATIC_GLOW_COLOR) != 0u)
             color = vec4(unpackUnorm4x8(object.staticGlowColor).rgb, color.a);
-        else if ((objectFlags & OBJECT_FLAG_SPECIAL_GLOW_COLOR) != 0) {
-            if ((objectFlags & OBJECT_FLAG_IS_GLOW_COLOR_LBG) != 0)
+        else if ((objectFlags & OBJECT_FLAG_SPECIAL_GLOW_COLOR) != 0u) {
+            if ((objectFlags & OBJECT_FLAG_IS_GLOW_COLOR_LBG) != 0u)
                 color = vec4(getColorChannelColor(COLOR_CHANNEL_LBG).rgb, color.a);
             else
                 color = vec4(u_specialLightBGColor, color.a);
         }
-
-        // color.a *= glowOpacity;
     }
 
-    if ((spriteType == SPRITE_TYPE_BASE || spriteType == SPRITE_TYPE_GLOW) && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0) {
+    if ((spriteType == SPRITE_TYPE_BASE || spriteType == SPRITE_TYPE_GLOW) && (objectFlags & OBJECT_FLAG_HAS_BASE_HSV) != 0u) {
         color = applyHSV(object.baseHSV, color);
-    } else if (spriteType == SPRITE_TYPE_DETAIL && (objectFlags & OBJECT_FLAG_HAS_DETAIL_HSV) != 0) {
+    } else if (spriteType == SPRITE_TYPE_DETAIL && (objectFlags & OBJECT_FLAG_HAS_DETAIL_HSV) != 0u) {
         color = applyHSV(object.detailHSV, color);
     }
     
-    if ((objectFlags & OBJECT_FLAG_IS_INVISIBLE_BLOCK) != 0)
+    if ((objectFlags & OBJECT_FLAG_IS_INVISIBLE_BLOCK) != 0u)
         color = calculateInvisibleBlockColorAndOpacity(color);
 
     if (spriteType == SPRITE_TYPE_BLACK || spriteType == SPRITE_TYPE_BLACK_CHILD)
@@ -155,21 +151,24 @@ void processSprite(uint preCulledSpriteIndex) {
     if (color.a <= 0.0)
         return;
 
-    //// SAVE DATA INTO RAW SPRITE BUFFER ////
+#ifdef BISMUTH_ANDROID
+    RawSprite_position(spriteIndex) = objectPosition;
+    RawSprite_localTransform(spriteIndex) = objectLocalTransform;
+    RawSprite_color(spriteIndex) = packUnorm4x8(color);
+#else
     RawSprite_position[spriteIndex] = objectPosition;
     RawSprite_localTransform[spriteIndex] = objectLocalTransform;
     RawSprite_color[spriteIndex] = packUnorm4x8(color);
+#endif
 
-    //// WRITE THE SPRITE INDICIES ////
     uint indexEnd = sprite.indexStart + sprite.indexCount;
 
     for (uint i = sprite.indexStart; i < indexEnd; i++) {
-        u_culledTriIndicies[culledIndexBufferOutputIndex] = i;//u_inputIndicies[i];
+        u_culledTriIndicies[culledIndexBufferOutputIndex] = i;
         culledIndexBufferOutputIndex++;
     }
 }
 
-//// MAIN FUNCTION ////
 void main() {
     uint workGroupIndex = gl_WorkGroupID.x;
 
@@ -179,17 +178,12 @@ void main() {
     for (uint i = workGroup.inputSpriteStart; i < workGroup.inputSpriteEnd; i++)
         processSprite(i);
 
-    //// WRITE THE DRAW COMMAND ////
-    u_drawCommands[workGroupIndex].count = (culledIndexBufferOutputIndex - workGroup.culledIndexBufferOutputIndex) * 3;
+    u_drawCommands[workGroupIndex].count = (culledIndexBufferOutputIndex - workGroup.culledIndexBufferOutputIndex) * 3u;
 }
 
-//// HELPER FUNCTIONS ////
 bool isObjectOnScreen() {
     vec2 offset = objectPosition - u_cameraPosition;
-    // return dot(offset, offset) < 400;
-
     vec2 screenPos = vec2(dot(u_cameraRight, offset), dot(u_cameraUp, offset));
-
     const float threshold = 100.0;
 
     return screenPos.x >= -threshold &&
@@ -200,14 +194,14 @@ bool isObjectOnScreen() {
 
 float calculateAudioScale() {
     float scale;
-    if ((objectFlags & OBJECT_FLAG_CUSTOM_AUDIO_SCALE) != 0) {
+    if ((objectFlags & OBJECT_FLAG_CUSTOM_AUDIO_SCALE) != 0u) {
         float minScale = u_objects[objectIndex].audioScaleMin;
         float maxScale = u_objects[objectIndex].audioScaleMax;
         scale = (u_audioScale - 0.1) * (maxScale - minScale) + minScale;
     } else
         scale = u_audioScale;
 
-    if ((objectFlags & OBJECT_FLAG_IS_ORB) != 0)
+    if ((objectFlags & OBJECT_FLAG_IS_ORB) != 0u)
         scale = min(scale + 0.3, 1.2);
     return scale;
 }
@@ -225,8 +219,6 @@ vec2 calculateInvisibleBlockOpacity() {
         marginX += u_objects[objectIndex].fadeMargin;
     else
         marginX -= u_objects[objectIndex].fadeMargin;
-    
-    // float relMod = getRelativeMod(fadePosX, 0.02, 0.014285714, 0.0);
     
     float halfCameraWidth = u_cameraViewSize.x * 0.5;
     float camX = u_cameraPosition.x;
@@ -260,8 +252,6 @@ vec2 calculateInvisibleBlockOpacity() {
 
     float fadeAlpha = clamp(distanceFromFade / fadeWidth, 0.0, 1.0);
 
-    // INVISIBLE BLOCK OPACITY IS INACCURATE AND I CAN'T SEEM TO FIGURE IT OUT, I'M GOING CRAZY
-
     return vec2(
         min(fadeAlpha * 0.95 + 0.05, edgeVisibilityFactor),
         min(fadeAlpha * 0.85 + 0.15, edgeVisibilityFactor)
@@ -269,7 +259,7 @@ vec2 calculateInvisibleBlockOpacity() {
 }
 
 vec4 calculateInvisibleBlockColorAndOpacity(vec4 color) {
-    if ((u_gameStateFlags & GAME_STATE_IS_PLAYER_DEAD) != 0) {
+    if ((u_gameStateFlags & GAME_STATE_IS_PLAYER_DEAD) != 0u) {
         if (spriteType == SPRITE_TYPE_GLOW)
             return vec4(u_specialLightBGColor, color.a);
         return color;
@@ -280,7 +270,6 @@ vec4 calculateInvisibleBlockColorAndOpacity(vec4 color) {
     if (spriteType != SPRITE_TYPE_GLOW) {
         color.a *= opacity.x;
     } else {
-        // Might have to do some of these calculations on the cpu instead
         vec3 colorBG  = getColorChannelColor(COLOR_CHANNEL_BG).rgb;
         vec3 colorLBG = getColorChannelColor(COLOR_CHANNEL_LBG).rgb;
 

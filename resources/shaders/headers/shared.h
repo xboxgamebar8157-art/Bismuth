@@ -1,9 +1,6 @@
 /*
     This header file is shared between the shaders and
     the actual c++ source code of the mod.
-
-    The 'GLSL' macro variable is only present in the
-    shader code and can be used to disinguish
 */
 
 #ifdef __cplusplus
@@ -25,10 +22,9 @@ CREATE_ALIGNED_STRUCT(std430mat2, glm::mat2, 8)
 CREATE_ALIGNED_STRUCT(std430mat3, glm::mat3, 16)
 CREATE_ALIGNED_STRUCT(std430mat4, glm::mat4, 16)
 
-// Set the correct std430 alignments
 #define vec2 std430vec2
 #define vec3 std430vec3
-#define vec4 std430vec4
+#define vec4 std40vec4
 #define mat2 std430mat2
 #define mat3 std430mat3
 #define mat4 std430mat4
@@ -43,7 +39,6 @@ struct alignas(4) RGBA {
 #endif
 };
 
-// In GLSL, these defines are set by the renderer
 #define GROUP_ID_LIMIT     0
 #define TOTAL_OBJECT_COUNT 0
 
@@ -97,10 +92,10 @@ mat2 scaleMatrix(vec2 scale) {
     );
 }
 
-#define BITMAP_GET(B, I) ( ( (B)[(I) >> 5] >> ((I) & 0x1f) ) & 1u )
+#define BITMAP_GET(B, I) ( ( (B)[uint(I) >> 5u] >> (uint(I) & 0x1fu) ) & 1u )
 
-#define GET_LOW16(V)  ( (V)       & 0xffffu )
-#define GET_HIGH16(V) ( (V >> 16) & 0xffffu )
+#define GET_LOW16(V)  ( uint(V)         & 0xffffu )
+#define GET_HIGH16(V) ( (uint(V) >> 16u) & 0xffffu )
 
 #define GLSL_ONLY(D) D
 #define CPP_ONLY(D)
@@ -124,16 +119,38 @@ mat2 scaleMatrix(vec2 scale) {
 //// UNIFORM BUFFERS AND SHADER STORAGE BUFFERS ////
 ////////////////////////////////////////////////////
 
+#define GAME_STATE_BUFFER_BINDING    0
+
+#ifdef BISMUTH_ANDROID
+
+#define COLOR_CHANNEL_BUFFER_BINDING 1
+#define PULSE_ENTRY_BUFFER_BINDING   2
+
+#define GROUP_STATE_BUFFER_BINDING   0
+#define OBJECT_INFO_BUFFER_BINDING   1
+#define INPUT_SPRITE_BUFFER_BINDING  2
+#define WORK_GROUP_BUFFER_BINDING    3
+#define DRAW_COMMAND_BUFFER_BINDING  4
+#define SPRITE_REMAP_BUFFER_BINDING  5
+#define CULLED_TRI_INDEX_BUFFER      6
+#define PRE_CULLED_SPRITE_BINDING    6
+#define RAW_SPRITE_BINDING           7
+#define VERTEX_BUFFER_BINDING        0
+
+#else
+
 #define COLOR_CHANNEL_BUFFER_BINDING 0
 #define GROUP_STATE_BUFFER_BINDING   1
 #define OBJECT_INFO_BUFFER_BINDING   2
-#define GAME_STATE_BUFFER_BINDING    3
 #define INPUT_SPRITE_BUFFER_BINDING  4
 #define WORK_GROUP_BUFFER_BINDING    5
 #define DRAW_COMMAND_BUFFER_BINDING  6
 #define SPRITE_REMAP_BUFFER_BINDING  7
 #define VERTEX_BUFFER_BINDING        8
 #define CULLED_TRI_INDEX_BUFFER      9
+#define PULSE_ENTRY_BUFFER_BINDING   15
+
+#endif
 
 #define PRE_CULLED_SPRITE(B, M) \
     M(B, 10, vec2, startPosition) \
@@ -143,12 +160,28 @@ mat2 scaleMatrix(vec2 scale) {
     M(B, 12, uint, color) \
     M(B, 13, vec2, position) \
     M(B, 14, mat2, localTransform)
-    
-#define PULSE_ENTRY_BUFFER_BINDING 15
 
 #ifdef __cplusplus
 SAO_BUFFER(RAW_SPRITE, RawSprite)
 SAO_BUFFER(PRE_CULLED_SPRITE, PreCulledSprite)
+#elif defined(BISMUTH_ANDROID)
+struct PackedRawSprite {
+    uint color;
+    uint _pad;
+    vec2 position;
+    mat2 localTransform;
+};
+struct PackedPreCulledSprite {
+    vec2 startPosition;
+    uint groupCombinationIndex;
+    uint _pad;
+};
+layout (std430, binding = RAW_SPRITE_BINDING) buffer Buffer_RawSprite_Packed {
+    PackedRawSprite u_rawSprites[];
+};
+#define RawSprite_color(i)          u_rawSprites[i].color
+#define RawSprite_position(i)       u_rawSprites[i].position
+#define RawSprite_localTransform(i) u_rawSprites[i].localTransform
 #else
 layout (std430, binding = 12) buffer Buffer_RawSprite_color { uint RawSprite_color[]; };
 layout (std430, binding = 13) buffer Buffer_RawSprite_position { vec2 RawSprite_position[]; };
@@ -176,10 +209,6 @@ STORAGE_BUFFER(CULLED_TRI_INDEX_BUFFER) CulledTriIndexBuffer {
 #include "workGroupBuffer.h"
 #include "pulseEntryBuffer.h"
 
-/*
-    This is the structure of the draw command to
-    be executed by glMultiDrawArraysIndirect
-*/
 struct DrawCommand {
     uint count;
     uint instanceCount;
@@ -188,7 +217,6 @@ struct DrawCommand {
 };
 
 #ifndef GLSL
-// Remove the changed alignments
 #undef vec2
 #undef vec3
 #undef vec4

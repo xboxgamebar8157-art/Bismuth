@@ -67,7 +67,9 @@ void SortedObjectBatch::bindBuffers() {
     spriteRemapBuffer->bindAsStorageBuffer(SPRITE_REMAP_BUFFER_BINDING);
     workGroupBuffer->bindAsStorageBuffer(WORK_GROUP_BUFFER_BINDING);
     drawCommandBuffer->bindAsStorageBuffer(DRAW_COMMAND_BUFFER_BINDING);
+#ifndef BISMUTH_ANDROID
     preCulledSpritesBuffer->bind();
+#endif
 }
 
 WorkGroupScheduler::WorkGroupScheduler() {

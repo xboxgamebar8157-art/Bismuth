@@ -15,7 +15,11 @@ struct PulseGroupEntry {
 #ifdef BISMUTH_ANDROID
 
 UNIFORM_BUFFER(PULSE_ENTRY_BUFFER_BINDING) PulseEntryBuffer {
+#ifdef GLSL
     uvec4 u_pulseEntriesPacked[1024];
+#else
+    glm::uvec4 u_pulseEntriesPacked[1024];
+#endif
 };
 
 #else

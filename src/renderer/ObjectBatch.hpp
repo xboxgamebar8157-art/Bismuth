@@ -90,9 +90,13 @@ private:
     SpriteSheet spriteSheetFilter = (SpriteSheet)-1;
 
     // Static buffers
-    UPtr<Buffer> vertexBuffer = nullptr;
-    UPtr<Buffer> indexBuffer = nullptr;
+        UPtr<Buffer> vertexBuffer = nullptr;
     UPtr<Buffer> inputSpriteBuffer = nullptr;
+    UPtr<RawSprite::Buffer> rawSpriteBuffer = nullptr;
+#ifdef BISMUTH_ANDROID
+    UPtr<Buffer> packedRawSpriteBuffer = nullptr;
+#endif
+    UPtr<Buffer> culledIndexBuffer = nullptr;
 
     // GPU buffers
     UPtr<RawSprite::Buffer> rawSpriteBuffer = nullptr;

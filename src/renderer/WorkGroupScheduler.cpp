@@ -5,12 +5,26 @@
 void SortedObjectBatch::generateBuffers() {
     if (haveBuffersBeenCreated)
         return;
-    
+
+#ifdef BISMUTH_ANDROID
+    std::vector<SpriteRemapEntry> remapEntries(inputSpriteIndicies.size());
+    for (usize i = 0; i < inputSpriteIndicies.size(); i++) {
+        remapEntries[i].inputSpriteIndex = inputSpriteIndicies[i];
+        remapEntries[i].groupCombinationIndex = (*preCulledSpritesBuffer)[i].groupCombinationIndex;
+        remapEntries[i].startPosition = (*preCulledSpritesBuffer)[i].startPosition;
+    }
+    spriteRemapBuffer = Buffer::createStaticDraw(
+        "SpriteRemapBuffer",
+        remapEntries.data(),
+        remapEntries.size() * sizeof(SpriteRemapEntry)
+    );
+#else
     spriteRemapBuffer = Buffer::createStaticDraw(
         "SpriteRemapBuffer",
         inputSpriteIndicies.data(),
         inputSpriteIndicies.size() * sizeof(u32)
     );
+#endif
 
     if (!spriteRemapBuffer)
         return;
@@ -30,11 +44,14 @@ void SortedObjectBatch::generateBuffers() {
     );
 
     if (!drawCommandBuffer)
-        return; // FIXME: Make sure that this shows an error and exits the level
+        return;
 
     drawCommandBuffer->write(drawCommands.data(), drawCommandBuffer->getSize());
 
     preCulledSpritesBuffer->flushAllAndUnmap();
+#ifdef BISMUTH_ANDROID
+    preCulledSpritesBuffer = nullptr;
+#endif
 
     inputSpriteIndicies.clear();
     workGroups.clear();

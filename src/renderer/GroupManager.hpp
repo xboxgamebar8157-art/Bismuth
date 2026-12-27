@@ -114,10 +114,15 @@ public:
     inline u32 getGroupCombinationCount() const { return groupCombinationCount; }
     inline u32 getTransformCombinationCount() const { return transformCombinationCount; }
 
-    inline void bindGroupStateBuffers() {
+       inline void bindGroupStateBuffers() {
         groupStateBuffer->bindAsStorageBuffer(GROUP_STATE_BUFFER_BINDING);
-        if (pulseEntryBuffer)
+        if (pulseEntryBuffer) {
+#ifdef BISMUTH_ANDROID
+            pulseEntryBuffer->bindAsUniformBuffer(PULSE_ENTRY_BUFFER_BINDING);
+#else
             pulseEntryBuffer->bindAsStorageBuffer(PULSE_ENTRY_BUFFER_BINDING);
+#endif
+        }
     }
 
     inline isize getGroupStateBufferSize() { return groupCombinationCount * sizeof(GroupCombinationState); }

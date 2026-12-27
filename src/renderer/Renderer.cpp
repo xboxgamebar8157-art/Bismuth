@@ -524,10 +524,17 @@ void Renderer::updateDebugText() {
 void Renderer::bindCullingComputeShaderBuffers() {
     gameStateBuffer->bindAsUniformBuffer(GAME_STATE_BUFFER_BINDING);
     objectInfoBuffer->bindAsStorageBuffer(OBJECT_INFO_BUFFER_BINDING);
+    void Renderer::bindCullingComputeShaderBuffers() {
+    gameStateBuffer->bindAsUniformBuffer(GAME_STATE_BUFFER_BINDING);
+    objectInfoBuffer->bindAsStorageBuffer(OBJECT_INFO_BUFFER_BINDING);
+#ifdef BISMUTH_ANDROID
+    colorChannelBufferObject->bindAsUniformBuffer(COLOR_CHANNEL_BUFFER_BINDING);
+#else
     colorChannelBufferObject->bindAsStorageBuffer(COLOR_CHANNEL_BUFFER_BINDING);
+#endif
     groupManager.bindGroupStateBuffers();
 }
-
+	
 static const std::map<i32, i32> colorTriggerObjectIds = {
     { 29,  1000 },
     { 30,  1001 },

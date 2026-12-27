@@ -49,16 +49,15 @@ private:
 
     void updateDebugText();
 
-    void bindCullingComputeShaderBuffers();
-
     void predictBlendingStates();
 
     void fetchBlendingStates();
 
     friend class FinishNode;
     friend class ObjectBatch;
-
 public:
+    void bindCullingComputeShaderBuffers();
+
     void update(float dt) override;
 
     cocos2d::CCSpriteBatchNode* getSpriteBatchNodeWithLayerId(LayerKey id);
@@ -103,7 +102,6 @@ public:
     inline bool isPaused() {
         return layer->m_isPaused;
     }
-
     inline ObjectBatch& getObjectBatch() { return objectBatch; }
 
     inline Shader* getCullingComputeShader() const { return cullingComputeShader.get(); }
@@ -138,7 +136,6 @@ public:
      * is not in a PlayLayer. This returns nullptr.
      */
     static Ref<Renderer> get();
-
 public:
     float audioScale;
     float gameTimer = 0.0;

@@ -479,7 +479,7 @@ void GroupManager::updatePulseEntries() {
     pulseEntryBuffer->flush(0, pulseEntries.size() * sizeof(PulseEntry));
 }
 
-#define PULSE_ENTRY_BUFFER_SIZE_STEP (32 * 1024)
+#define PULSE_ENTRY_BUFFER_SIZE_STEP (16 * 1024)
 
 void GroupManager::pulseEntryBufferEnsureSize(usize size) {
     if (pulseEntryBuffer && pulseEntryBuffer->getSize() >= size)

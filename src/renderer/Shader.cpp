@@ -58,12 +58,73 @@ static void removeLinesStartingWith(std::string& string, const std::string& star
 
 #ifdef BISMUTH_ANDROID
 
+static std::string stripCppBlocks(const std::string& src) {
+    std::istringstream stream(src);
+    std::string line;
+    std::string out;
+
+    // 0 = bình thường, 1 = nhánh C++ (bỏ qua), 2 = nhánh GLSL (giữ lại)
+    std::vector<int> stateStack;
+
+    auto isSkipping = [&]() {
+        for (int s : stateStack) {
+            if (s == 1) return true;
+        }
+        return false;
+    };
+
+    while (std::getline(stream, line)) {
+        std::string trimmed = line;
+        size_t first = trimmed.find_first_not_of(" \t\r");
+        if (first != std::string::npos)
+            trimmed = trimmed.substr(first);
+        else
+            trimmed.clear();
+
+        if (trimmed.starts_with("#ifdef __cplusplus") || trimmed.starts_with("#ifndef GLSL")) {
+            stateStack.push_back(1);
+            continue;
+        }
+        if (trimmed.starts_with("#ifndef __cplusplus") || trimmed.starts_with("#ifdef GLSL")) {
+            stateStack.push_back(2);
+            continue;
+        }
+        if (trimmed.starts_with("#if")) {
+            stateStack.push_back(0);
+            if (!isSkipping()) out += line + "\n";
+            continue;
+        }
+        if (trimmed.starts_with("#else")) {
+            if (!stateStack.empty() && (stateStack.back() == 1 || stateStack.back() == 2)) {
+                stateStack.back() = (stateStack.back() == 1) ? 2 : 1;
+                continue;
+            }
+            if (!isSkipping()) out += line + "\n";
+            continue;
+        }
+        if (trimmed.starts_with("#endif")) {
+            if (!stateStack.empty()) {
+                int prev = stateStack.back();
+                stateStack.pop_back();
+                if (prev == 1 || prev == 2) continue;
+            }
+            if (!isSkipping()) out += line + "\n";
+            continue;
+        }
+
+        if (!isSkipping()) {
+            out += line + "\n";
+        }
+    }
+
+    return out;
+}
+
 static std::string fixGLESBitwiseLiterals(const std::string& src) {
     std::string res;
     res.reserve(src.size() + 512);
     size_t i = 0;
     while (i < src.size()) {
-        // 1. Chuyển 0x... chưa có hậu tố u/U thành 0x...u
         if (i + 2 < src.size() && src[i] == '0' && (src[i + 1] == 'x' || src[i + 1] == 'X')) {
             res += src[i++];
             res += src[i++];
@@ -74,7 +135,6 @@ static std::string fixGLESBitwiseLiterals(const std::string& src) {
                 res += 'u';
             }
         }
-        // 2. Chuyển "!= 0" và "== 0" (hoặc "!=0", "==0") thành "!= 0u" và "== 0u"
         else if (i + 1 < src.size() && (src[i] == '!' || src[i] == '=') && src[i + 1] == '=') {
             res += src[i++];
             res += src[i++];
@@ -92,7 +152,6 @@ static std::string fixGLESBitwiseLiterals(const std::string& src) {
     }
     return res;
 }
-
 static std::optional<std::string> resolveIncludesSimple(const std::string& code, const asp::fs::Path& currentDir, int depth = 0) {
     if (depth > 16) {
         log::error("Shader #include depth exceeded");
@@ -153,9 +212,11 @@ static std::optional<std::string> preprocessShaderFile(const asp::fs::Path& path
         return std::nullopt;
 
     std::string codeOut = "\n" + resolved.value();
+    codeOut = stripCppBlocks(codeOut);
     removeLinesStartingWith(codeOut, "#extension GL_ARB_shading_language_include");
     removeLinesStartingWith(codeOut, "#version");
     removeLinesStartingWith(codeOut, "#line");
+    removeLinesStartingWith(codeOut, "#pragma");
 
     codeOut = fixGLESBitwiseLiterals(codeOut);
 

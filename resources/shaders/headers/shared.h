@@ -146,8 +146,16 @@ mat2 scaleMatrix(vec2 scale) {
     
 #define PULSE_ENTRY_BUFFER_BINDING 15
 
+#ifdef __cplusplus
 SAO_BUFFER(RAW_SPRITE, RawSprite)
 SAO_BUFFER(PRE_CULLED_SPRITE, PreCulledSprite)
+#else
+layout (std430, binding = 12) buffer Buffer_RawSprite_color { uint RawSprite_color[]; };
+layout (std430, binding = 13) buffer Buffer_RawSprite_position { vec2 RawSprite_position[]; };
+layout (std430, binding = 14) buffer Buffer_RawSprite_localTransform { mat2 RawSprite_localTransform[]; };
+layout (std430, binding = 10) buffer Buffer_PreCulledSprite_startPosition { vec2 PreCulledSprite_startPosition[]; };
+layout (std430, binding = 11) buffer Buffer_PreCulledSprite_groupCombinationIndex { uint PreCulledSprite_groupCombinationIndex[]; };
+#endif
 
 struct ObjectVertex {
     vec2 positionOffset;

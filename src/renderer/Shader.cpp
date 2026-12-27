@@ -60,10 +60,10 @@ static void removeLinesStartingWith(std::string& string, const std::string& star
 
 static std::string fixGLESBitwiseLiterals(const std::string& src) {
     std::string res;
-    res.reserve(src.size() + 256);
+    res.reserve(src.size() + 512);
     size_t i = 0;
     while (i < src.size()) {
-        // Tự động thêm hậu tố 'u' vào mọi hằng số hex (0x...) chưa có 'u'/'U'
+        // 1. Chuyển 0x... chưa có hậu tố u/U thành 0x...u
         if (i + 2 < src.size() && src[i] == '0' && (src[i + 1] == 'x' || src[i + 1] == 'X')) {
             res += src[i++];
             res += src[i++];
@@ -72,6 +72,19 @@ static std::string fixGLESBitwiseLiterals(const std::string& src) {
             }
             if (i >= src.size() || (src[i] != 'u' && src[i] != 'U')) {
                 res += 'u';
+            }
+        }
+        // 2. Chuyển "!= 0" và "== 0" (hoặc "!=0", "==0") thành "!= 0u" và "== 0u"
+        else if (i + 1 < src.size() && (src[i] == '!' || src[i] == '=') && src[i + 1] == '=') {
+            res += src[i++];
+            res += src[i++];
+            while (i < src.size() && (src[i] == ' ' || src[i] == '\t')) {
+                res += src[i++];
+            }
+            if (i < src.size() && src[i] == '0' &&
+                (i + 1 >= src.size() || (!std::isalnum(static_cast<unsigned char>(src[i + 1])) && src[i + 1] != '.' && src[i + 1] != '_'))) {
+                res += "0u";
+                i++;
             }
         } else {
             res += src[i++];

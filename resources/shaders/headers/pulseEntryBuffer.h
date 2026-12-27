@@ -12,29 +12,52 @@ struct PulseGroupEntry {
     uint hsvSatAndVal;
 };
 
+#ifdef BISMUTH_ANDROID
+
+UNIFORM_BUFFER(PULSE_ENTRY_BUFFER_BINDING) PulseEntryBuffer {
+    uvec4 u_pulseEntriesPacked[1024];
+};
+
+#else
+
 STORAGE_BUFFER(PULSE_ENTRY_BUFFER_BINDING) PulseEntryBuffer {
     PulseGroupEntry u_pulseEntries[CPP_ONLY(0)];
 };
+
+#endif
 
 #ifdef GLSL
 
 vec3 applyPulseEntry(vec3 color, PulseGroupEntry entry);
 
+PulseGroupEntry getPulseEntry(uint index) {
+#ifdef BISMUTH_ANDROID
+    uvec4 v = u_pulseEntriesPacked[index];
+    PulseGroupEntry e;
+    e.flags = v.x;
+    e.colorOrHSV = v.y;
+    e.hsvSatAndVal = v.z;
+    return e;
+#else
+    return u_pulseEntries[index];
+#endif
+}
+
 vec4 applyPulseEntries(vec4 colorIn, uint pulseIndex, bool isBaseColor) {
     vec3 color = colorIn.rgb;
 
     for (;; pulseIndex++) {
-        uint flags = u_pulseEntries[pulseIndex].flags;
-        if (flags == 0)
+        PulseGroupEntry entry = getPulseEntry(pulseIndex);
+        if (entry.flags == 0u)
             break;
 
-        if ((flags & PULSE_FLAG_IS_BASE_ONLY) != 0 && !isBaseColor)
+        if ((entry.flags & uint(PULSE_FLAG_IS_BASE_ONLY)) != 0u && !isBaseColor)
             continue;
 
-        if ((flags & PULSE_FLAG_IS_DETAIL_ONLY) != 0 && isBaseColor)
+        if ((entry.flags & uint(PULSE_FLAG_IS_DETAIL_ONLY)) != 0u && isBaseColor)
             continue;
 
-        color = applyPulseEntry(color, u_pulseEntries[pulseIndex]);
+        color = applyPulseEntry(color, entry);
     }
 
     return vec4(color, colorIn.a);
@@ -46,7 +69,7 @@ vec3 applyPulseEntry(vec3 color, PulseGroupEntry entry) {
     if (value <= 0.0f)
         return color;
 
-    if ((entry.flags & PULSE_FLAG_IS_HSV) != 0) {
+    if ((entry.flags & uint(PULSE_FLAG_IS_HSV)) != 0u) {
         uint colorChannel = PULSE_FLAG_GET_COLOR_CHANNEL(entry.flags);
 
         PackedHSV packedHsv;
@@ -56,13 +79,13 @@ vec3 applyPulseEntry(vec3 color, PulseGroupEntry entry) {
         HSVStruct hsv = readHSV(packedHsv);
 
         vec3 srcColor = color;
-        if (colorChannel != 0)
+        if (colorChannel != 0u)
             srcColor = getColorChannelColor(colorChannel).rgb;
 
         if (value == 1.0f)
             return applyHSVStruct(hsv, vec4(srcColor, 1.0)).rgb;
 
-        if ((entry.flags & PULSE_FLAG_IS_DYNAMIC_HSV) != 0)
+        if ((entry.flags & uint(PULSE_FLAG_IS_DYNAMIC_HSV)) != 0u)
             hsv = getMultipliedHSV(hsv, value);
 
         vec3 dstColor = applyHSVStruct(hsv, vec4(srcColor, 1.0)).rgb;
@@ -75,4 +98,4 @@ vec3 applyPulseEntry(vec3 color, PulseGroupEntry entry) {
     return mix(color, dstColor, value);
 }
 
-#endif // GLSL
+#endif

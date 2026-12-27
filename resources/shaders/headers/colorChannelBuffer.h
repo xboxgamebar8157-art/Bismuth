@@ -18,7 +18,12 @@
 #ifdef BISMUTH_ANDROID
 
 UNIFORM_BUFFER(COLOR_CHANNEL_BUFFER_BINDING) ColorChannelBuffer {
+#ifdef GLSL
     uvec4 u_channelColorsPacked[(COLOR_CHANNEL_COUNT + 3) / 4];
+#else
+    RGBA u_channelColors[COLOR_CHANNEL_COUNT];
+    RGBA _pad[3];
+#endif
 };
 
 #ifdef GLSL

@@ -24,7 +24,7 @@ CREATE_ALIGNED_STRUCT(std430mat4, glm::mat4, 16)
 
 #define vec2 std430vec2
 #define vec3 std430vec3
-#define vec4 std40vec4
+#define vec4 std430vec4
 #define mat2 std430mat2
 #define mat3 std430mat3
 #define mat4 std430mat4
@@ -170,11 +170,6 @@ struct PackedRawSprite {
     uint _pad;
     vec2 position;
     mat2 localTransform;
-};
-struct PackedPreCulledSprite {
-    vec2 startPosition;
-    uint groupCombinationIndex;
-    uint _pad;
 };
 layout (std430, binding = RAW_SPRITE_BINDING) buffer Buffer_RawSprite_Packed {
     PackedRawSprite u_rawSprites[];
